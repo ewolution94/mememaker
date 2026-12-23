@@ -1,0 +1,417 @@
+// Pointe end to end, in real browsers against the production server: a fresh build and its CSP.
+//
+//   node tests/e2e/run.mjs [--no-build] [--headed] [--port N] [--grep words] [--browser chromium|webkit]
+//
+// Every test runs in a fresh context, three at a time in each browser, and fails, on top of its own asserts, when
+// the page logs an error or asks anything of another origin. Two fingers go through Chromium's DevTools
+// protocol (Playwright's touchscreen only taps), so that one is Chromium's alone.
+// Locally only: CI runs the unit tests and the server's.
+
+import { chromium, webkit } from 'playwright';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const args = process.argv.slice(2);
+const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const port = Number(option('--port', 8314));
+const grep = option('--grep', '');
+const base = `http://localhost:${port}`;
+
+if (!args.includes('--no-build')) {
+  const { build } = await import('vite');
+  await build({ root, logLevel: 'warn' });
+}
+const child = spawn(process.execPath, ['server/server.mjs', '--port', String(port)], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'ignore', 'inherit'] });
+for (let i = 0; ; i++) {
+  if (await fetch(`${base}/healthz`).then((r) => r.ok, () => false)) break;
+  if (i > 100) throw new Error('The server did not start');
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+const DESK = { viewport: { width: 1280, height: 800 } };
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+
+const tests = [];
+const test = (name, opts, run) => tests.push({ name, opts, run });
+
+// ---- helpers ----------------------------------------------------------------------
+const field = (page, n) => page.locator('[data-text] ewo-field textarea').nth(n);
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const tool = (page, name) => page.locator('nav').getByText(name, { exact: true });
+/** A colour in the canvas, at a point given as fractions of it. */
+const pixel = (page, fx, fy) => page.evaluate(([x, y]) => {
+  const c = document.querySelector('.stage canvas');
+  return [...c.getContext('2d').getImageData(Math.round(x * c.width), Math.round(y * c.height), 1, 1).data];
+}, [fx, fy]);
+const settled = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const kept = (page) => page.evaluate(() => new Promise((resolve) => {
+  const open = indexedDB.open('pointe', 1);
+  open.onsuccess = () => {
+    const all = open.result.transaction('drafts').objectStore('drafts').getAll();
+    all.onsuccess = () => (open.result.close(), resolve(all.result.map((d) => ({ doc: d.doc, thumb: !!d.thumb }))));
+  };
+}));
+/** Waits until what's kept on the device passes a check: the app saves by itself, half a second later. */
+async function until(page, ok, why) {
+  for (let i = 0; i < 40; i++) {
+    const all = await kept(page);
+    if (ok(all)) return all;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`${why}: ${JSON.stringify(await kept(page)).slice(0, 600)}`);
+}
+const drag = async (page, from, to) => {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.up();
+};
+const middle = async (loc) => {
+  const b = await loc.boundingBox();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+const noSideways = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways');
+/** A picture made in the page: left half red, right half blue. */
+const picture = async (page, w = 900, h = 600, type = 'image/png') => Buffer.from(await page.evaluate(async ([w, h, type]) => {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d');
+  g.fillStyle = '#ff0000'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#0000ff'; g.fillRect(w / 2, 0, w, h);
+  return c.toDataURL(type).split(',')[1];
+}, [w, h, type]), 'base64');
+const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+
+// ---- the gallery ------------------------------------------------------------------
+test('the gallery shows every template, search narrows it down and says when nothing fits', PHONE, async (page) => {
+  await page.goto(base);
+  await page.locator('.tile').first().waitFor();
+  const all = await page.locator('.tile').count();
+  assert.ok(all >= 25, `${all} templates`);
+  await noSideways(page);
+  const search = page.getByRole('searchbox');
+  await search.fill('drake');
+  await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1);
+  await search.fill('qqq');
+  await page.getByText('No template for “qqq”').waitFor();
+  await button(page, 'Clear the search').click();
+  await page.waitForFunction((n) => document.querySelectorAll('.tile').length === n, all);
+});
+
+test('from the gallery into a template and back, to where it was scrolled', PHONE, async (page) => {
+  await page.goto(base);
+  await page.locator('.tile').first().waitFor();
+  await page.locator('.tile[href="/t/watering"]').scrollIntoViewIfNeeded();
+  await settled(page);
+  const at = await page.evaluate(() => scrollY);
+  assert.ok(at > 200);
+  await page.locator('.tile[href="/t/watering"]').click();
+  await page.locator('.stage canvas').waitFor();
+  await button(page, 'All templates').click();
+  await page.locator('.tile').first().waitFor();
+  await page.waitForFunction((y) => Math.abs(scrollY - y) < 4, at);
+  // Nothing was written, so nothing is kept.
+  assert.equal((await kept(page)).length, 0);
+});
+
+// ---- writing ----------------------------------------------------------------------
+test('what is typed shows on the meme, is kept by itself, and is there after a reload', PHONE, async (page) => {
+  await page.goto(`${base}/t/two-buttons`);
+  await field(page, 0).fill('Fix it');
+  await field(page, 2).fill('Me');
+  await until(page, ([d]) => d?.doc.layers[2].text === 'Me' && d.thumb, 'kept');
+  assert.match(page.url(), /\/edit#[a-z0-9]+$/);
+  await page.reload();
+  await field(page, 0).waitFor();
+  assert.equal(await field(page, 0).inputValue(), 'Fix it');
+  await noSideways(page);
+  await page.goto(base);
+  await page.getByRole('heading', { name: 'Your memes' }).waitFor();
+  assert.equal(await page.locator('.mine li').count(), 1);
+});
+
+test('undo and redo, by button and by key, take typing back in one step', DESK, async (page) => {
+  await page.goto(`${base}/t/no-yes`);
+  await field(page, 0).pressSequentially('Hello', { delay: 10 });
+  await button(page, 'Undo').click();
+  assert.equal(await field(page, 0).inputValue(), '');
+  await button(page, 'Redo').click();
+  assert.equal(await field(page, 0).inputValue(), 'Hello');
+  await field(page, 0).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await field(page, 0).inputValue(), '');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  assert.equal(await field(page, 0).inputValue(), 'Hello');
+});
+
+test('the example fills every field, and a text’s look changes it', DESK, async (page) => {
+  await page.goto(`${base}/t/no-yes`);
+  await button(page, 'Fill in the example').click();
+  assert.equal(await field(page, 0).inputValue(), 'Reading the manual');
+  await page.locator('[data-text]').first().locator('.write ewo-button').click();
+  await page.getByRole('radio', { name: 'Loud' }).click();
+  await page.getByRole('group', { name: 'Behind it' }).getByRole('button', { name: 'Yellow' }).click();
+  await page.getByRole('radio', { name: 'Left' }).click();
+  await page.locator('ewo-switch').click();
+  const [{ doc }] = await until(page, ([d]) => d?.doc.layers[0].style.caps, 'the look');
+  const { font, plate, align } = doc.layers[0].style;
+  assert.deepEqual({ font, plate, align }, { font: 'loud', plate: '#ffd21f', align: 'left' });
+});
+
+// ---- moving things ----------------------------------------------------------------
+test('the mouse moves a sticker, sizes and turns it by its corners; keys nudge, copy and remove it', DESK, async (page) => {
+  await page.goto(`${base}/t/side-eye`);
+  await tool(page, 'Sticker').click();
+  await button(page, 'Crown').click();
+  await page.locator('.frame').waitFor();
+  await page.waitForFunction(() => !document.querySelector('ewo-sheet[open]'));
+  await page.waitForTimeout(400);
+  const crown = async () => (await until(page, ([d]) => d?.doc.layers.some((l) => l.sticker), 'the crown'))[0].doc.layers.findLast((l) => l.sticker);
+  const was = await crown();
+  const at = await middle(page.locator('.frame'));
+  await drag(page, at, [at[0] - 120, at[1] - 90]);
+  await page.waitForTimeout(800);
+  const moved = await crown();
+  assert.ok(moved.x < was.x - 50 && moved.y < was.y - 50, 'moved');
+  const size = await middle(button(page, 'Resize'));
+  await drag(page, size, [size[0] + 80, size[1] + 60]);
+  const turn = await middle(button(page, 'Turn'));
+  await drag(page, turn, [turn[0] + 60, turn[1] + 90]);
+  await page.waitForTimeout(800);
+  const big = await crown();
+  assert.ok(big.w > moved.w + 50, 'larger');
+  assert.ok(Math.abs(big.w / big.h - was.w / was.h) < 0.01, 'in its own shape');
+  assert.ok(big.turn > 5, 'turned');
+  await page.locator('.stage').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ControlOrMeta+d');
+  await until(page, ([d]) => d.doc.layers.filter((l) => l.sticker).length === 2, 'a copy');
+  await page.keyboard.press('Delete');
+  const [{ doc }] = await until(page, ([d]) => d.doc.layers.filter((l) => l.sticker).length === 1, 'removed');
+  assert.equal(doc.layers.find((l) => l.sticker).x, big.x + 5);
+});
+
+test('a tap selects a text, a second one puts the cursor in its field', PHONE, async (page) => {
+  await page.goto(`${base}/t/no-yes`);
+  await field(page, 1).fill('Second');
+  await field(page, 0).focus();
+  await page.evaluate(() => document.activeElement.blur());
+  const b = await page.locator('.stage').boundingBox();
+  const spot = [b.x + b.width * 0.75, b.y + b.height * 0.75];
+  await page.touchscreen.tap(...spot);
+  await page.waitForFunction(() => document.querySelectorAll('[data-text]')[1].classList.contains('on'));
+  await page.touchscreen.tap(...spot);
+  await page.waitForFunction(() => document.activeElement === document.querySelectorAll('[data-text] ewo-field')[1]);
+});
+
+test('two fingers size and turn what is selected', { ...PHONE, only: 'chromium' }, async (page) => {
+  await page.goto(`${base}/t/side-eye`);
+  await tool(page, 'Sticker').click();
+  await button(page, 'Heart').click();
+  await page.locator('.frame').waitFor();
+  await page.waitForTimeout(500);
+  const was = (await until(page, ([d]) => d?.doc.layers.some((l) => l.sticker), 'the heart'))[0].doc.layers.at(-1);
+  const [x, y] = await middle(page.locator('.frame'));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([px, py], id) => ({ x: px, y: py, id })) });
+  await touch('touchStart', [[x - 20, y]]);
+  await touch('touchStart', [[x - 20, y], [x + 20, y]]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[x - 20 - 4 * i, y - 4 * i], [x + 20 + 4 * i, y + 4 * i]]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(800);
+  const now = (await kept(page))[0].doc.layers.at(-1);
+  assert.ok(now.w > was.w * 1.8, `${was.w} to ${now.w}`);
+  assert.ok(now.turn > 15 && now.turn < 40, `turned ${now.turn}`);
+  // One gesture, one step back.
+  await button(page, 'Undo').click();
+  const [{ doc }] = await until(page, ([d]) => d.doc.layers.at(-1).turn === 0, 'undone');
+  assert.equal(doc.layers.at(-1).w, was.w);
+});
+
+test('drawing leaves ink where the pointer went; each stroke is one step', DESK, async (page) => {
+  await page.goto(`${base}/t/then-now`);
+  await tool(page, 'Draw').click();
+  await page.getByRole('button', { name: 'Blue' }).click();
+  const b = await page.locator('.stage').boundingBox();
+  const p = (fx, fy) => [b.x + b.width * fx, b.y + b.height * fy];
+  await drag(page, p(0.1, 0.1), p(0.9, 0.1));
+  await drag(page, p(0.1, 0.05), p(0.9, 0.05));
+  await settled(page);
+  assert.deepEqual((await pixel(page, 0.5, 0.1)).slice(0, 3), [43, 111, 224]);
+  await button(page, 'Undo').click();
+  await settled(page);
+  assert.notDeepEqual((await pixel(page, 0.5, 0.05)).slice(0, 3), [43, 111, 224]);
+  assert.deepEqual((await pixel(page, 0.5, 0.1)).slice(0, 3), [43, 111, 224]);
+});
+
+test('white space above comes with a text of its own, and goes without a trace', PHONE, async (page) => {
+  await page.goto(`${base}/t/side-eye`);
+  const texts = await page.locator('[data-text]').count();
+  await tool(page, 'Space').click();
+  const above = page.locator('ewo-segmented').first();
+  await above.getByRole('radio', { name: 'M', exact: true }).click();
+  await settled(page);
+  assert.deepEqual((await pixel(page, 0.95, 0.02)).slice(0, 3), [255, 255, 255]);
+  await button(page, 'Done').click();
+  assert.equal(await page.locator('[data-text]').count(), texts + 1);
+  await tool(page, 'Space').click();
+  await above.getByRole('radio', { name: 'None' }).click();
+  await button(page, 'Done').click();
+  assert.equal(await page.locator('[data-text]').count(), texts);
+});
+
+// ---- own pictures and saving --------------------------------------------------------
+test('a picture of one’s own: picked, written on, saved at its size, still there after a reload', DESK, async (page) => {
+  await page.goto(base);
+  const buffer = await picture(page, 1200, 800);
+  await page.locator('.own input').setInputFiles({ name: 'two.png', mimeType: 'image/png', buffer });
+  await field(page, 0).fill('Grüße vom Meer');
+  await settled(page);
+  assert.deepEqual((await pixel(page, 0.02, 0.5)).slice(0, 3), [255, 0, 0]);
+  assert.deepEqual((await pixel(page, 0.98, 0.5)).slice(0, 3), [0, 0, 255]);
+  await button(page, 'Save').click();
+  await page.locator('.shot img').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save the picture').click()]);
+  assert.equal(file.suggestedFilename(), 'meme-gruesse-vom-meer.png');
+  assert.deepEqual(pngSize(await readFile(await file.path())), [1200, 800]);
+  await until(page, ([d]) => d?.doc.layers[0].text === 'Grüße vom Meer', 'kept');
+  await page.reload();
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.stage canvas');
+    return c?.width > 300 && c.getContext('2d').getImageData(4, c.height / 2, 1, 1).data[0] === 255;
+  });
+});
+
+test('a picture pasted into the editor lands on the meme; JPG is a choice that sticks', DESK, async (page) => {
+  await page.goto(`${base}/t/side-eye`);
+  await field(page, 0).waitFor();
+  const bytes = [...(await picture(page, 300, 200))];
+  await page.evaluate((b) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(b)], 'x.png', { type: 'image/png' }));
+    dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, bytes);
+  await page.locator('.frame').waitFor();
+  await button(page, 'Save').click();
+  await page.getByRole('radio', { name: 'JPG' }).click();
+  await page.locator('.shot img').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save the picture').click()]);
+  assert.equal(file.suggestedFilename(), 'meme.jpg');
+  assert.deepEqual([...(await readFile(await file.path())).subarray(0, 2)], [0xff, 0xd8]);
+  assert.equal(await page.evaluate(() => localStorage.getItem('pointe:format')), 'jpg');
+});
+
+test('a file that is no picture is turned down in words', DESK, async (page) => {
+  await page.goto(base);
+  await page.locator('.own input').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  await page.getByText('can’t open that file', { exact: false }).first().waitFor();
+  assert.equal(new URL(page.url()).pathname, '/');
+});
+
+test('a meme deleted from the gallery comes back with Undo', DESK, async (page) => {
+  await page.goto(`${base}/t/no-yes`);
+  await field(page, 0).fill('Keep me');
+  await button(page, 'All templates').click();
+  await page.locator('.mine li').waitFor();
+  await page.locator('.mine li').hover();
+  await button(page, 'Delete this meme').click();
+  await page.waitForFunction(() => !document.querySelector('.mine li'));
+  await button(page, 'Undo').click();
+  await page.locator('.mine li').waitFor();
+});
+
+// ---- the frame around it ----------------------------------------------------------
+test('German by the browser’s language, and by the setting', { ...PHONE, locale: 'de-DE', lang: null }, async (page) => {
+  await page.goto(base);
+  await page.getByRole('heading', { name: 'Vorlagen' }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
+  await page.locator('ewo-settings-button').click();
+  await page.getByRole('radio', { name: 'English' }).click();
+  await page.getByRole('heading', { name: 'Templates' }).waitFor();
+  await noSideways(page);
+});
+
+test('every template opens with its picture and all its fields', DESK, async (page) => {
+  await page.goto(base);
+  const ids = await page.locator('.tile').evaluateAll((all) => all.map((a) => a.getAttribute('href')));
+  for (const href of ids) {
+    await page.goto(base + href);
+    await field(page, 0).waitFor();
+    // Drawn, not the empty ground: the picture brings more than a handful of colours.
+    await page.waitForFunction(() => {
+      const c = document.querySelector('.stage canvas');
+      if (!c || c.width < 200) return false;
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      return seen.size > 8;
+    }, null, { timeout: 4000 }).catch(() => assert.fail(`${href} stays empty`));
+  }
+});
+
+test('the splash plays its move and lifts', PHONE, async (page) => {
+  await page.addInitScript(() => {
+    window.seen = new Set();
+    new MutationObserver(() => document.documentElement.classList.forEach((c) => window.seen.add(c))).observe(document, { attributes: true, subtree: true, attributeFilter: ['class'] });
+  });
+  await page.goto(`${base}/?splash`);
+  await page.waitForFunction(() => !document.getElementById('splash'));
+  assert.ok(await page.evaluate(() => ['splash', 'splash-go', 'splash-out'].every((c) => window.seen.has(c))));
+});
+
+test('after one visit it works without a signal, templates and all', { ...DESK, only: 'chromium' }, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(async () => (await (await caches.open('pointe-shell-v1')).keys()).filter((r) => r.url.includes('/templates/')).length >= 25);
+  await page.reload();
+  await page.locator('.tile').first().waitFor();
+  await page.context().setOffline(true);
+  await page.goto(`${base}/t/iceberg`);
+  await field(page, 0).fill('Offline');
+  await button(page, 'Save').click();
+  await page.locator('.shot img').waitFor();
+  await page.context().setOffline(false);
+});
+
+// ---- the run ----------------------------------------------------------------------
+const engines = Object.entries({ chromium, webkit }).filter(([name]) => option('--browser', name) === name);
+let failed = 0;
+await Promise.all(engines.map(async ([engine, type]) => {
+  const browser = await type.launch({ headless: !args.includes('--headed') });
+  const queue = tests.filter(({ name, opts }) => (!opts.only || opts.only === engine) && name.includes(grep));
+  const next = async () => {
+    const one = queue.shift();
+    if (!one) return;
+    const { name, opts, run } = one;
+    const { only: _, lang = 'en', ...context } = opts;
+    const ctx = await browser.newContext({ locale: 'en-GB', ...context });
+    if (lang) await ctx.addInitScript((l) => localStorage.getItem('ewo:lang') ?? localStorage.setItem('ewo:lang', l), lang);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(6000);
+    const wrong = [];
+    page.on('pageerror', (e) => wrong.push(`page error: ${e.message}`));
+    // The feedback button's script comes from Dashboard, which isn't there locally.
+    page.on('console', (m) => m.type() === 'error' && !/\/_f|\/_e/.test(m.location().url) && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && wrong.push(`console: ${m.text()} ${m.location().url}`));
+    page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && wrong.push(`asked elsewhere: ${r.url()}`));
+    const began = performance.now();
+    try {
+      await run(page);
+      assert.deepEqual(wrong, []);
+      console.log(`ok   ${engine.padEnd(8)} ${name} (${Math.round(performance.now() - began)} ms)`);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL ${engine.padEnd(8)} ${name}\n     ${String(e.message).split('\n').slice(0, 6).join('\n     ')}${wrong.length ? `\n     ${wrong.join('\n     ')}` : ''}`);
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `fail-${engine}-${tests.findIndex((t) => t.name === name)}.png`) }).catch(() => {});
+    }
+    await ctx.close();
+    return next();
+  };
+  await Promise.all([next(), next(), next()]);
+  await browser.close();
+}));
+child.kill();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

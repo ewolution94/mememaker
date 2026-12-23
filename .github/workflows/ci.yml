@@ -1,0 +1,91 @@
+name: CI
+
+# Runs on pull requests, and is the gate docker-publish.yml calls before it publishes
+# anything, so the checks guarding a PR and the checks guarding a deploy can't drift apart.
+# The end-to-end tests (tests/e2e, two real browsers) run locally before a push.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # Matches the Dockerfile.
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+      - name: Typecheck
+        run: npm run check
+
+      # Before the tests: tests/server.test.mjs asks the production server for the built page.
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      # The drawings are generated; what's committed has to be what the tool draws.
+      - name: The drawings are up to date
+        run: npm run art && git diff --exit-code -- public/templates public/stickers public/art.json
+
+      # The built page served by the real production server.
+      - name: Smoke test the production server
+        run: |
+          base=http://127.0.0.1:8399
+          PORT=8399 node server/server.mjs &
+          for _ in $(seq 1 20); do curl -sf $base/healthz && break; sleep 0.5; done
+          curl -sf $base/ | grep -q '<title>Pointe</title>'
+          curl -sf $base/t/no-yes | grep -q '<title>Pointe</title>'
+          curl -sf $base/edit | grep -q '<title>Pointe</title>'
+          curl -sI $base/ | grep -qi "content-security-policy: default-src 'self'"
+          curl -sI $base/ | grep -qi "cache-control: no-cache"
+          curl -sf $base/manifest.webmanifest | grep -q '"name": "Pointe"'
+          for file in sw.js icon.svg og.png art.json boot.js icons/apple-touch-icon.png templates/no-yes.svg stickers/crown.svg; do curl -sf -o /dev/null $base/$file; done
+          asset=$(curl -s $base/ | grep -o '/assets/[^"]*\.js' | head -1)
+          curl -sI "$base$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/assets/missing.js)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST $base/)" = 405
+          # The Census forwarder is wired in; without POINTE_CENSUS it answers locally.
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/_e.js)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data '{}' $base/_e)" = 204
+          # The feedback forwarder too: without Dashboard an empty script, and a report has nowhere to go.
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/_f)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' --data '{}' $base/_f)" = 503
+          # Without Dashboard: its values block in the page with the built-in ones, and the manifest.
+          curl -sf $base/ | grep -q 'id="ewo-config">{"lang":"system","theme":"system"}</script>'
+          curl -sf $base/ewo.config.json | grep -q '"app": "pointe"'
+
+      # The server against a stand-in for Dashboard's apps' port: it takes the manifest, and the
+      # family's German and Pointe's own dark reach the page.
+      - name: Smoke test Dashboard's values
+        run: |
+          node --input-type=module -e "
+            import http from 'node:http';
+            http.createServer((req, res) => {
+              if (req.method === 'PUT' && req.url === '/v1/manifest/pointe') { req.resume(); return res.writeHead(204).end(); }
+              if (req.url === '/v1/config/pointe') return res.writeHead(200, { 'content-type': 'application/json', etag: '\"1\"' }).end(JSON.stringify({ family: { lang: 'de' }, app: { theme: 'dark' } }));
+              res.writeHead(404).end();
+            }).listen(8398);
+          " &
+          DASHBOARD_URL=http://127.0.0.1:8398 PORT=8397 node server/server.mjs &
+          for _ in $(seq 1 20); do curl -sf http://127.0.0.1:8397/healthz && break; sleep 0.5; done
+          for _ in $(seq 1 20); do curl -sf http://127.0.0.1:8397/ | grep -q '"theme":"dark"' && break; sleep 0.5; done
+          curl -sf http://127.0.0.1:8397/ | grep -q '{"lang":"de","theme":"dark"}'
