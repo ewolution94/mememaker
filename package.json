@@ -1,8 +1,8 @@
 {
-  "name": "pointe",
+  "name": "mememaker",
   "private": true,
   "version": "0.1.0",
-  "description": "Pointe: a meme maker that runs on your device. The well-known templates or your own picture; no uploads, no watermark.",
+  "description": "Mememaker: a meme maker that runs on your device. The well-known templates or your own picture; no uploads, no watermark.",
   "type": "module",
   "license": "MIT",
   "engines": {

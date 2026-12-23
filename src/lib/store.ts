@@ -11,7 +11,7 @@ const memory = { drafts: new Map<string, Draft>(), images: new Map<string, Blob>
 const db = () =>
   (opening ??= new Promise((resolve) => {
     try {
-      const req = indexedDB.open('pointe', 1);
+      const req = indexedDB.open('mememaker', 1);
       req.onupgradeneeded = () => {
         req.result.createObjectStore('drafts', { keyPath: 'id' });
         req.result.createObjectStore('images');

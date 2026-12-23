@@ -1,5 +1,5 @@
 <!--
-  Pointe: a meme maker that runs on the device. The gallery (Home), and the editor for a template opened
+  Mememaker: a meme maker that runs on the device. The gallery (Home), and the editor for a template opened
   fresh or a meme kept here. The settings open from both.
 -->
 <script lang="ts">

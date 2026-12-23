@@ -8,7 +8,7 @@ let wrong = 0, bytes = 0;
 const queue = [...ORIGINALS];
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let o; (o = queue.shift()); ) {
-    const res = await fetch(o.src, { method: 'HEAD', headers: { origin: 'https://pointe.ewolution.cloud' } });
+    const res = await fetch(o.src, { method: 'HEAD', headers: { origin: 'https://mememaker.ewolution.cloud' } });
     const m = listed.get(o.src);
     const why = !res.ok ? `answers ${res.status}` : res.headers.get('access-control-allow-origin') !== '*' ? 'no longer allows a canvas' : m && (m.width !== o.px || Math.abs((1000 * m.height) / m.width - o.h) > 1) ? `is ${m.width}x${m.height} now` : '';
     bytes += Number(res.headers.get('content-length') ?? 0);

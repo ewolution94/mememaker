@@ -1,4 +1,4 @@
-<!-- The sticker tray: Pointe's own, then a row of emoji. One tap puts it on the meme and closes the tray. -->
+<!-- The sticker tray: Mememaker's own, then a row of emoji. One tap puts it on the meme and closes the tray. -->
 <script lang="ts">
   import { EMOJI, STICKERS, type Sticker } from '../../shared/stickers.mjs';
   import { frame, newId, textLayer, W } from '../lib/doc.ts';

@@ -1,7 +1,7 @@
 /**
  * The offline shell, the same pattern as Cantina's (cantina/public/sw.js).
  *
- * Installed, Pointe opens like an app and works without a signal: the stickers, the lettering and every
+ * Installed, Mememaker opens like an app and works without a signal: the stickers, the lettering and every
  * template seen so far are kept here, and the memes live on the device anyway.
  *
  * The rules:
@@ -22,10 +22,10 @@
 
 /** Bump to evict everything a previous version cached. */
 const VERSION = 'v1';
-const SHELL = `pointe-shell-${VERSION}`;
-const ASSETS = `pointe-assets-${VERSION}`;
+const SHELL = `mememaker-shell-${VERSION}`;
+const ASSETS = `mememaker-assets-${VERSION}`;
 /** Pictures from imgflip. No version: they outlive a deploy. */
-const ORIGINALS = 'pointe-originals';
+const ORIGINALS = 'mememaker-originals';
 const IMGFLIP = 'https://i.imgflip.com';
 const MINE = [SHELL, ASSETS, ORIGINALS];
 

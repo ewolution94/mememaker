@@ -122,7 +122,7 @@
 />
 
 <header>
-  <h1><img src="/icon.svg" alt="" width="30" height="30" />Pointe</h1>
+  <h1><img src="/icon.svg" alt="" width="30" height="30" />Mememaker</h1>
   <ewo-settings-button onclick={onsettings}></ewo-settings-button>
 </header>
 

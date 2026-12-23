@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pointe",
-  "short_name": "Pointe",
+  "name": "Mememaker",
+  "short_name": "Mememaker",
   "description": "A meme maker that runs on your device: the well-known templates or your own picture.",
   "lang": "en",
   "start_url": "/",

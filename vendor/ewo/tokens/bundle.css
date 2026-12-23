@@ -278,9 +278,9 @@
   /* Grundriss: the red correction pencil on an architect's plan, with the biro blue beside it */
   --ewo-project-taeterle:   light-dark(#ad3320, #ef8873);
   --ewo-project-taeterle-2: light-dark(#2f5d7c, #8fb6cf);
-  /* Pointe: bubblegum pink, the punch line on a printed cartoon, with its mustard beside it */
-  --ewo-project-pointe:   light-dark(#c81e5b, #ff7ba9);
-  --ewo-project-pointe-2: light-dark(#8a6200, #ffc83d);
+  /* Mememaker: bubblegum pink, the punch line on a printed cartoon, with its mustard beside it */
+  --ewo-project-mememaker:   light-dark(#c81e5b, #ff7ba9);
+  --ewo-project-mememaker-2: light-dark(#8a6200, #ffc83d);
 }
 
 [data-ewo-project='clinch']  { --ewo-accent: var(--ewo-project-clinch);  --ewo-accent-2: var(--ewo-project-clinch-2); }
@@ -314,7 +314,7 @@
 [data-ewo-project='continuum'] { --ewo-accent: var(--ewo-project-continuum); --ewo-accent-2: var(--ewo-project-continuum-2); }
 [data-ewo-project='arcanum'] { --ewo-accent: var(--ewo-project-arcanum); --ewo-accent-2: var(--ewo-project-arcanum-2); }
 [data-ewo-project='taeterle'] { --ewo-accent: var(--ewo-project-taeterle); --ewo-accent-2: var(--ewo-project-taeterle-2); }
-[data-ewo-project='pointe'] { --ewo-accent: var(--ewo-project-pointe); --ewo-accent-2: var(--ewo-project-pointe-2); }
+[data-ewo-project='mememaker'] { --ewo-accent: var(--ewo-project-mememaker); --ewo-accent-2: var(--ewo-project-mememaker-2); }
 [data-ewo-project='cantina'],
 [data-ewo-project='census'],
 [data-ewo-project='landing'] { --ewo-accent: var(--ewo-fg-2); --ewo-accent-2: var(--ewo-fg); }

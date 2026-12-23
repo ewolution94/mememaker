@@ -1,7 +1,7 @@
-# Pointe
+# Mememaker
 
-A meme maker that runs on the device: pick one of the well-known templates or bring a picture, write the punch line
-(in German: the *Pointe*), save it. No account, no watermark, nothing uploaded. Phone first, good on a
+A meme maker that runs on the device: pick one of the well-known templates or bring a picture, write the punch line, save
+it. No account, no watermark, nothing uploaded. Phone first, good on a
 desktop; English and German; light and dark; installable, and it works offline with every template seen once.
 
 ## How it works
@@ -52,14 +52,14 @@ A new template: its line in `shared/originals.mjs`, the slots in per cent of the
 
 ## Deploy (NAS)
 
-A push to `release` builds `ghcr.io/ewolution94/pointe:latest` (CI first), and Watchtower pulls it into the
+A push to `release` builds `ghcr.io/ewolution94/mememaker:latest` (CI first), and Watchtower pulls it into the
 stack from `deploy/portainer-stack.yml`.
 
 | Variable | Default | |
 |---|---|---|
 | `PORT` | `8080` | The NAS stack sets its own from the port registry |
 | `HOST` | `0.0.0.0` | |
-| `POINTE_CENSUS` | – | Census's ingest address; without it nothing is counted |
+| `MEMEMAKER_CENSUS` | – | Census's ingest address; without it nothing is counted |
 | `DASHBOARD_URL` | – | Dashboard's port for the apps: the family's defaults and the feedback button |
 
 ## Layout

@@ -12,7 +12,7 @@
   import { say } from '../lib/say.ts';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
-  const KEY = 'pointe:format';
+  const KEY = 'mememaker:format';
   let format = $state<Format>((() => {
     try {
       return localStorage.getItem(KEY) === 'jpg' ? 'jpg' : 'png';

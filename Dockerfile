@@ -13,7 +13,7 @@ RUN npm run build
 
 # The server has zero dependencies, so the runtime image is just Node + the built app, plus Folio's
 # shared server and the config helper it imports (Dashboard's defaults).
-# Pointe keeps no state on the server: every meme is made and kept in the browser.
+# Mememaker keeps no state on the server: every meme is made and kept in the browser.
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 TZ=Europe/Berlin
@@ -26,6 +26,6 @@ USER node
 EXPOSE 8080
 # Shell form so $PORT expands: the NAS stack runs on a different port than the default.
 # Every ~15 minutes, each of the NAS's containers on its own interval so they never line up
-# (development/plans/nas-load.md); Pointe's slot is 873 s.
+# (development/plans/nas-load.md); Mememaker's slot is 873 s.
 HEALTHCHECK --interval=873s --timeout=10s --start-period=60s --retries=3 CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" || exit 1
 CMD ["node", "server/server.mjs"]

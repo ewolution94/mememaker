@@ -1,4 +1,4 @@
-// The link preview, public/og.png (1200 × 630): three memes made of Pointe's own stickers beside the name,
+// The link preview, public/og.png (1200 × 630): three memes made of Mememaker's own stickers beside the name,
 // never one of the templates, which aren't ours to print. Run it after `npm run build`, when the look
 // changes, and raise og.png's ?v= in index.html: `npm run og`.
 import { chromium } from 'playwright';
@@ -20,7 +20,7 @@ try {
     document.body.innerHTML = `<div style="position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#ec3f7d,#a5144b);color:#fff">
       <div style="position:absolute;left:72px;top:0;bottom:0;width:470px;display:grid;align-content:center;gap:22px">
         <img src="/icon.svg" width="104" height="104" style="border-radius:24px;box-shadow:0 10px 30px rgb(60 0 25 / .45)">
-        <div style="font:400 128px/1 Anton;text-transform:uppercase">Pointe</div>
+        <div style="font:400 108px/1 Anton;text-transform:uppercase">Mememaker</div>
         <div style="font:500 34px/1.35 Geist,sans-serif;max-width:440px">A meme maker that runs on your device.</div>
       </div>
       ${card('#8fd0f5', 'left:560px;top:16px;transform:rotate(-5deg)', pic('goose-head', 'left:65px;top:68px;width:200px') + pic('shades', 'left:78px;top:118px;width:176px') + say('Made a meme', 'top') + say('told nobody', 'bottom'))}

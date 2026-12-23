@@ -1,4 +1,4 @@
-// Pointe end to end, in real browsers against the production server: a fresh build and its CSP.
+// Mememaker end to end, in real browsers against the production server: a fresh build and its CSP.
 //
 //   node tests/e2e/run.mjs [--no-build] [--headed] [--port N] [--grep words] [--browser chromium|webkit]
 //
@@ -50,7 +50,7 @@ const pixel = (page, fx, fy) => page.evaluate(([x, y]) => {
 }, [fx, fy]);
 const settled = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const kept = (page) => page.evaluate(() => new Promise((resolve) => {
-  const open = indexedDB.open('pointe', 1);
+  const open = indexedDB.open('mememaker', 1);
   open.onsuccess = () => {
     const all = open.result.transaction('drafts').objectStore('drafts').getAll();
     all.onsuccess = () => (open.result.close(), resolve(all.result.map((d) => ({ doc: d.doc, thumb: !!d.thumb }))));
@@ -388,7 +388,7 @@ test('a picture pasted into the editor lands on the meme; JPG is a choice that s
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save the picture').click()]);
   assert.equal(file.suggestedFilename(), 'meme.jpg');
   assert.deepEqual([...(await readFile(await file.path())).subarray(0, 2)], [0xff, 0xd8]);
-  assert.equal(await page.evaluate(() => localStorage.getItem('pointe:format')), 'jpg');
+  assert.equal(await page.evaluate(() => localStorage.getItem('mememaker:format')), 'jpg');
 });
 
 test('a file that is no picture is turned down in words', DESK, async (page) => {
@@ -472,7 +472,7 @@ test('the splash plays its move and lifts', PHONE, async (page) => {
 test('after one visit it works without a signal: the stickers, and the templates seen', { ...DESK, only: 'chromium', worker: true }, async (page) => {
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await (await caches.open('pointe-shell-v1')).keys()).filter((r) => r.url.includes('/stickers/')).length >= 20);
+  await page.waitForFunction(async () => (await (await caches.open('mememaker-shell-v1')).keys()).filter((r) => r.url.includes('/stickers/')).length >= 20);
   await page.reload();
   await page.locator('.tile').first().waitFor();
   await page.context().setOffline(true);

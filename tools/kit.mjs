@@ -1,4 +1,4 @@
-// The drawing kit behind Pointe's stickers: flat colour, one ink outline, and three heads with moods (a
+// The drawing kit behind Mememaker's stickers: flat colour, one ink outline, and three heads with moods (a
 // goose, a cat and a capybara). Everything returns SVG as a string (tools/art.mjs).
 
 export const INK = '#1d1815';

@@ -6,11 +6,11 @@ import { createCensus } from './vendor/ewo/server/census.mjs';
 
 // The same Census forwarder as in production (with no target it counts nothing).
 function census(): Plugin {
-  const handle = createCensus({ site: 'pointe' });
+  const handle = createCensus({ site: 'mememaker' });
   const middleware = (req: any, res: any, next: (error?: unknown) => void) =>
     void handle(req, res).then((done: boolean) => done || next(), next);
   return {
-    name: 'pointe-census',
+    name: 'mememaker-census',
     configureServer: (s) => void s.middlewares.use(middleware),
     configurePreviewServer: (s) => void s.middlewares.use(middleware),
   };
@@ -21,7 +21,7 @@ function census(): Plugin {
 // writes it into the page (Fundus's pattern). The server allows it by its hash (server/server.mjs).
 function inlineBoot(): Plugin {
   return {
-    name: 'pointe-inline-boot',
+    name: 'mememaker-inline-boot',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',

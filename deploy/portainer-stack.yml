@@ -1,4 +1,4 @@
-# The Pointe stack Portainer runs on the NAS.
+# The Mememaker stack Portainer runs on the NAS.
 #
 # This is deliberately NOT the repo's docker-compose.yml. That one carries `build: .`,
 # which would make Portainer compile the app on the NAS instead of pulling the image
@@ -10,9 +10,9 @@
 # is the entire deploy.
 
 services:
-  pointe:
-    image: ghcr.io/ewolution94/pointe:latest
-    container_name: pointe
+  mememaker:
+    image: ghcr.io/ewolution94/mememaker:latest
+    container_name: mememaker
     restart: unless-stopped
     healthcheck:
       # Every ~15 minutes, each container on its own interval so they never line up (plans/nas-load.md).
@@ -28,7 +28,7 @@ services:
       - TZ=Europe/Berlin
       # Visit counts: /_e and /_e.js are forwarded to Census over the `ewolution` network.
       # Remove the line to stop counting; the page doesn't change either way.
-      - POINTE_CENSUS=http://census:4901
+      - MEMEMAKER_CENSUS=http://census:4901
       - DASHBOARD_URL=http://dashboard:8081
     networks:
       # The shared network Census listens on. It must exist before this stack is created

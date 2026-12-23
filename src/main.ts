@@ -1,5 +1,5 @@
 import './app.css';
-// Folio's shared elements (vendor/ewo, from `npm run vendor -- pointe` in Folio); each defines itself once.
+// Folio's shared elements (vendor/ewo, from `npm run vendor -- mememaker` in Folio); each defines itself once.
 import '../vendor/ewo/elements/button.js';
 import '../vendor/ewo/elements/colour-picker.js';
 import '../vendor/ewo/elements/field.js';

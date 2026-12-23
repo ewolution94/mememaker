@@ -1,4 +1,4 @@
-// Everything Pointe says, in English and German. The two tables have the same keys (tests/strings).
+// Everything Mememaker says, in English and German. The two tables have the same keys (tests/strings).
 
 const en = {
   'app.what': 'Pick a template or bring your own picture, write the punch line, save it. What you make stays on this device.',
@@ -93,8 +93,8 @@ const en = {
   'settings.general': 'General',
   'settings.keys': 'Keys',
   'settings.privacy': 'Privacy',
-  'settings.privacyText': 'Your own pictures, your texts and your memes never leave this device: Pointe has nowhere to send them. They are kept in this browser until you delete them. Visits are counted without cookies.',
-  'settings.art': 'The templates are loaded from imgflip.com, which sees your IP address and which pictures were loaded, never what you make of them. They belong to their owners. The stickers were drawn for Pointe.',
+  'settings.privacyText': 'Your own pictures, your texts and your memes never leave this device: Mememaker has nowhere to send them. They are kept in this browser until you delete them. Visits are counted without cookies.',
+  'settings.art': 'The templates are loaded from imgflip.com, which sees your IP address and which pictures were loaded, never what you make of them. They belong to their owners. The stickers were drawn for Mememaker.',
   'keys.undo': 'Undo, redo',
   'keys.move': 'Move what is selected (with ⇧, further)',
   'keys.remove': 'Remove it',
@@ -205,8 +205,8 @@ const de: Record<Key, string> = {
   'settings.general': 'Allgemein',
   'settings.keys': 'Tasten',
   'settings.privacy': 'Datenschutz',
-  'settings.privacyText': 'Deine eigenen Bilder, deine Texte und deine Memes verlassen dieses Gerät nie: Pointe hat gar keinen Ort, an den sie gehen könnten. Sie bleiben in diesem Browser, bis du sie löschst. Besuche werden ohne Cookies gezählt.',
-  'settings.art': 'Die Vorlagen lädt dein Browser von imgflip.com. Dort sieht man deine IP-Adresse und welche Bilder geladen wurden, aber nie, was du daraus machst. Sie gehören ihren Urhebern. Die Sticker sind für Pointe gezeichnet.',
+  'settings.privacyText': 'Deine eigenen Bilder, deine Texte und deine Memes verlassen dieses Gerät nie: Mememaker hat gar keinen Ort, an den sie gehen könnten. Sie bleiben in diesem Browser, bis du sie löschst. Besuche werden ohne Cookies gezählt.',
+  'settings.art': 'Die Vorlagen lädt dein Browser von imgflip.com. Dort sieht man deine IP-Adresse und welche Bilder geladen wurden, aber nie, was du daraus machst. Sie gehören ihren Urhebern. Die Sticker sind für Mememaker gezeichnet.',
   'keys.undo': 'Rückgängig, wiederholen',
   'keys.move': 'Ausgewähltes bewegen (mit ⇧ weiter)',
   'keys.remove': 'Entfernen',

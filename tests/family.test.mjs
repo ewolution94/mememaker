@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-// What Pointe hands Dashboard (public/ewo.config.json), checked with Folio's own rules, and the order a
+// What Mememaker hands Dashboard (public/ewo.config.json), checked with Folio's own rules, and the order a
 // setting is decided in: this device's own choice, then Dashboard's value, then the built-in one
 // (src/lib/defaults.ts, and public/boot.js before first paint).
 import { checkManifest, resolve } from '../vendor/ewo/elements/config-core.js';
@@ -13,7 +13,7 @@ test('the manifest is one Dashboard takes: the family’s language and theme', (
   const { ok, problems, manifest: checked } = checkManifest(manifest);
   assert.deepEqual(problems, []);
   assert.ok(ok);
-  assert.equal(checked.app, 'pointe');
+  assert.equal(checked.app, 'mememaker');
   assert.deepEqual(Object.keys(checked.settings), ['lang', 'theme']);
 });
 
