@@ -69,23 +69,36 @@ ewo-sheet > [slot='heading'] { font-size: calc(1.2rem * var(--size)); }
 }
 
 .pill, .ring {
-  border: var(--bw) solid var(--line);
+  --edge: var(--bw);
+  position: relative;
+  border: var(--edge) solid var(--line);
   color: var(--btn-ink);
   background: var(--btn);
   box-shadow: var(--bevel);
   transition: transform 0.2s var(--spring), background-color 0.45s;
+}
+/* What grows under a mouse: a ring that starts a pixel inside the border, since two edges that only touch let
+   the page glimmer through on a curve. */
+:is(.pill, .ring)::before, ewo-settings-button.round::part(button)::before {
+  content: ''; position: absolute; inset: calc(1px - var(--edge)); border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 var(--grow, 0px) var(--line); transition: box-shadow 0.2s var(--spring);
 }
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 62px; padding: 0 1.8rem; border-radius: var(--r-p);
   font: 400 calc(1.12rem * var(--size)) / 1 var(--display); text-transform: var(--case); white-space: nowrap;
 }
 .pill.small { min-height: 46px; padding: 0 1.2rem; font-size: calc(0.94rem * var(--size)); }
-.ring { position: relative; flex: none; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border-radius: var(--r-p); color: var(--ring-ink); background: var(--ring); }
-.ring.small { width: 46px; height: 46px; border-width: min(3px, var(--bw)); }
+.ring { flex: none; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border-radius: var(--r-p); color: var(--ring-ink); background: var(--ring); }
+.ring.small { width: 46px; height: 46px; --edge: min(3px, var(--bw)); }
+/* Under a mouse the button grows around its words: its edge moves out, and nothing with text in it is ever
+   scaled. A scaled word is drawn again at another size in every frame, so it swims and goes soft. Under a
+   finger, on a screen too fine to show that, the whole button gives way. */
 @media (hover: hover) and (pointer: fine) {
-  .pill:hover, .ring:hover { transform: scale(1.06); }
+  .pill:hover, .ring:hover { --grow: 4px; }
+  .ring.small:hover, .pill.small:hover { --grow: 3px; }
+  :is(.pill, .ring):active { --grow: 0px; translate: 0 1px; }
 }
-.pill:active, .ring:active { transform: scale(0.93); }
+@media (hover: none) { .pill:active, .ring:active { transform: scale(0.93); } }
 
 .sr {
   position: absolute;
@@ -109,7 +122,11 @@ ewo-sheet > [slot='heading'] { font-size: calc(1.2rem * var(--size)); }
 
 /* Folio's settings button among the round ones of the bar. */
 ewo-settings-button.round::part(button) {
-  width: 46px; height: 46px; padding: 0; border: min(3px, var(--bw)) solid var(--line); border-radius: var(--r-p);
-  color: var(--ring-ink); background: var(--ring); box-shadow: var(--bevel);
+  --edge: min(3px, var(--bw)); position: relative;
+  width: 46px; height: 46px; padding: 0; border: var(--edge) solid var(--line); border-radius: var(--r-p);
+  color: var(--ring-ink); background: var(--ring); box-shadow: var(--bevel); transition: transform 0.2s var(--spring);
 }
-@media (hover: hover) and (pointer: fine) { ewo-settings-button.round::part(button):hover { transform: scale(1.06); } }
+@media (hover: hover) and (pointer: fine) {
+  ewo-settings-button.round::part(button):hover { --grow: 3px; }
+  ewo-settings-button.round::part(button):active { --grow: 0px; transform: none; translate: 0 1px; }
+}

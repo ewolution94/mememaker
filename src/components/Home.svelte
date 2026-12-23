@@ -162,10 +162,10 @@
   header { display: flex; align-items: center; gap: 8px; padding: 10px var(--side); }
   h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: calc(1.16rem * var(--size)); }
   h1 :global(.mark) { width: 40px; height: 40px; }
-  .own { position: relative; overflow: hidden; cursor: pointer; }
+  .own { cursor: pointer; }
   .own.busy { opacity: 0.55; }
   .own:focus-within { outline: var(--ewo-focus); outline-offset: 3px; }
-  .own input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 0; opacity: 0; cursor: pointer; }
+  .own input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 0; opacity: 0; overflow: hidden; border-radius: inherit; cursor: pointer; }
   .word { display: none; }
 
   main { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; }

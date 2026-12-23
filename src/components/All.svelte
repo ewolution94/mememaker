@@ -94,10 +94,10 @@
   main { padding-block: 8px calc(4rem + env(safe-area-inset-bottom)); }
   ul { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
   .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
-  .tile { display: grid; gap: 0.45rem; transition: transform 0.2s var(--spring); }
-  .tile :global(.pic) { border-radius: var(--r-s); }
+  .tile { display: grid; gap: 0.45rem; }
+  .tile :global(.pic) { border-radius: var(--r-s); transition: transform 0.2s var(--spring); }
   .name { font-size: 0.875rem; font-weight: 700; line-height: 1.25; }
-  @media (hover: hover) and (pointer: fine) { .tile:hover { transform: scale(1.03) rotate(-0.8deg); } }
+  @media (hover: hover) and (pointer: fine) { .tile:hover :global(.pic) { transform: scale(1.03) rotate(-0.8deg); } }
   .none { padding: 1.5rem 0 0.5rem; font-size: calc(1.4rem * var(--size)); }
   .more { display: grid; justify-items: start; gap: 1rem; max-width: 60ch; margin-top: 2.5rem; line-height: 1.5; }
   .none + .more { margin-top: 1rem; }

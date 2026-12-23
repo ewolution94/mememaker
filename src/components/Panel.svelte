@@ -200,7 +200,8 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; }
   .dots { display: flex; gap: 8px; min-width: 0; margin-block: -4px; margin-left: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
   .dot { position: relative; flex: none; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 0.6rem; border: 0; border-radius: var(--r-p); background: var(--dock-2); font: 400 calc(0.9rem * var(--size)) / 1 var(--display); text-transform: var(--case); transition: transform 0.2s var(--spring), background-color 0.2s; }
-  .dot:active { transform: scale(0.88); }
+  .dot:active, .next:active { translate: 0 1px; }
+  @media (hover: none) { .dot:active, .next:active { translate: none; transform: scale(0.88); } }
   .dot[aria-pressed='true'] { background: var(--c); color: var(--on-c); }
   .full:not([aria-pressed='true']) { box-shadow: inset 0 0 0 2.5px var(--c); }
   .togo { flex: none; font-weight: 700; font-size: 0.875rem; color: var(--dock-ink-2); }
@@ -210,7 +211,6 @@
   .say ewo-field::part(control) { min-height: 50px; max-height: 6.4rem; padding: 12px 8px 12px 14px; overflow-y: auto; }
   .say, .text { --ewo-fg-3: #6b6560; }
   .next { flex: none; display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: var(--r-p); background: var(--c); color: var(--on-c); transition: transform 0.2s var(--spring), background-color 0.45s; }
-  .next:active { transform: scale(0.88); }
 
   /* ---- a wide screen: every text at once ---- */
   .fields { gap: 0.6rem; }

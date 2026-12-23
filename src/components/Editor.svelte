@@ -225,7 +225,8 @@
     position: relative; overflow: hidden; flex: 1 1 0; max-width: 84px; display: grid; justify-items: center; align-content: center; gap: 3px; height: 56px; padding: 0; border: 0;
     border-radius: min(16px, var(--r)); background: none; font-size: 0.8125rem; font-weight: 700; cursor: pointer; transition: background-color 0.2s, transform 0.2s var(--spring);
   }
-  nav > :active { transform: scale(0.93); }
+  nav > :active { translate: 0 1px; }
+  @media (hover: none) { nav > :active { translate: none; transform: scale(0.93); } }
   nav [aria-pressed='true'] { background: var(--c); color: var(--on-c); }
   nav input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 0; opacity: 0; cursor: pointer; }
   nav label:focus-within { outline: var(--ewo-focus); outline-offset: -3px; }

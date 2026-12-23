@@ -243,6 +243,37 @@ test('the editor’s bar fits small phones in German too, in every theme', { ...
   }
 });
 
+test('a button grows under the mouse without its words moving or being scaled', DESK, async (page) => {
+  for (const look of ['candy', 'computer']) {
+    await page.goto(base);
+    await page.evaluate((l) => localStorage.setItem('mememaker:look', l), look);
+    await page.reload();
+    await settled(page);
+    for (const sel of ['.own', 'button.ring.small', '.pill', '.go .ring']) {
+      await page.mouse.move(5, 300);
+      await page.waitForTimeout(250);
+      const el = page.locator(sel).first();
+      await el.evaluate((b) => {
+        const what = b.querySelector('svg, .word') ?? b.firstChild;
+        const r = document.createRange();
+        r.selectNodeContents(what);
+        const at = () => { const x = what.getBoundingClientRect ? what.getBoundingClientRect() : r.getBoundingClientRect(); return [x.left, x.top, x.width, x.height].join(); };
+        window.seen = new Set([`${at()} none`]);
+        window.rings = new Set();
+        const look = () => { seen.add(`${at()} ${getComputedStyle(b).transform}`); rings.add(getComputedStyle(b, '::before').boxShadow); window.raf = requestAnimationFrame(look); };
+        look();
+      });
+      const calm = await el.evaluate((b) => getComputedStyle(b, '::before').boxShadow);
+      await el.hover();
+      await page.waitForTimeout(350);
+      const [seen, grown, steps] = await el.evaluate((b) => { cancelAnimationFrame(raf); return [[...window.seen], getComputedStyle(b, '::before').boxShadow, window.rings.size]; });
+      assert.equal(seen.length, 1, `${look} ${sel}: ${seen}`);
+      assert.notEqual(grown, calm, `${look} ${sel} doesn't react`);
+      assert.ok(steps > 3, `${look} ${sel}: jumps instead of growing`);
+    }
+  }
+});
+
 test('the cat beside the name stands on the colour of the card', PHONE, async (page) => {
   await page.goto(base);
   const tile = () => page.locator('h1 .mark').evaluate((el) => getComputedStyle(el).backgroundColor);
