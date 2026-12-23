@@ -9,3 +9,12 @@
 @font-face { font-family: 'Courier Prime'; font-weight: 700; font-display: swap; src: url('@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Courier Prime'; font-weight: 700; font-display: swap; src: url('@fontsource/courier-prime/files/courier-prime-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Comic Neue'; font-weight: 700; font-display: swap; src: url('@fontsource/comic-neue/files/comic-neue-latin-700-normal.woff2') format('woff2'); }
+
+/* The app's own faces, one display face per theme (src/looks.css) and Archivo for everything else. A browser
+   fetches only the ones the theme uses. */
+@font-face { font-family: 'Bowlby One'; font-weight: 400; font-display: swap; src: url('@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Titan One'; font-weight: 400; font-display: swap; src: url('@fontsource/titan-one/files/titan-one-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jersey 15'; font-weight: 400; font-display: swap; src: url('@fontsource/jersey-15/files/jersey-15-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url('@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/archivo/files/archivo-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }

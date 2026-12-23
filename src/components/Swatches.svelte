@@ -20,9 +20,9 @@
     <button type="button" class="dot none" aria-pressed={value === null} aria-label={t('style.none')} title={t('style.none')} onclick={() => onpick(null)}><Ban size={18} aria-hidden="true" /></button>
   {/if}
   {#each COLOURS as [colour, name] (colour)}
-    <button type="button" class="dot" style:--c={colour} aria-pressed={value === colour} aria-label={t(name)} title={t(name)} onclick={() => onpick(colour)}></button>
+    <button type="button" class="dot" style:--dot={colour} aria-pressed={value === colour} aria-label={t(name)} title={t(name)} onclick={() => onpick(colour)}></button>
   {/each}
-  <button type="button" class="dot own" class:set={own} style:--c={own ? value : null} aria-pressed={own} aria-expanded={open} aria-label={t('style.custom')} title={t('style.custom')} onclick={() => (open = !open)}><Pipette size={16} aria-hidden="true" /></button>
+  <button type="button" class="dot own" class:set={own} style:--dot={own ? value : null} aria-pressed={own} aria-expanded={open} aria-label={t('style.custom')} title={t('style.custom')} onclick={() => (open = !open)}><Pipette size={16} aria-hidden="true" /></button>
 </div>
 {#if open}
   <ewo-colour-picker label={label} value={value ?? '#ffffff'} oninput={(e: CustomEvent<{ value: string }>) => e.detail?.value && onpick(e.detail.value, true)}></ewo-colour-picker>
@@ -31,7 +31,7 @@
 <style>
   .row { display: flex; flex-wrap: wrap; margin-inline: -5px; }
   .dot { position: relative; display: grid; place-items: center; width: 38px; height: 40px; padding: 0; border: 0; background: none; color: var(--ewo-fg-2); }
-  .dot::before { content: ''; position: absolute; inset: 6px 5px; border-radius: 50%; background: var(--c, var(--ewo-fill-2)); box-shadow: inset 0 0 0 1px var(--ewo-line-strong); }
+  .dot::before { content: ''; position: absolute; inset: 6px 5px; border-radius: 50%; background: var(--dot, var(--ewo-fill-2)); box-shadow: inset 0 0 0 1px var(--ewo-line-strong); }
   .dot[aria-pressed='true']::after { content: ''; position: absolute; inset: 2px 1px; border-radius: 50%; border: 2px solid var(--ewo-fg); }
   .dot :global(svg) { position: relative; }
   .none::before { background: none; box-shadow: none; }

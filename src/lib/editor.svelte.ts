@@ -3,7 +3,8 @@
 
 import { blank, isBox, isText, newId, scaled, texts, type BoxLayer, type Doc, type InkLayer, type Layer, type TextLayer, type TextStyle } from './doc.ts';
 
-export type Tool = 'select' | 'draw' | 'space';
+/** 'select' is the resting state: the texts are written. 'look' is a phone's own, a wide screen always shows it. */
+export type Tool = 'select' | 'look' | 'sticker' | 'draw' | 'space';
 
 class Editor {
   doc = $state.raw<Doc>(blank());
@@ -12,21 +13,38 @@ class Editor {
   pen = $state({ colour: '#e8321f', width: 14 });
   past = $state.raw<Doc[]>([]);
   future = $state.raw<Doc[]>([]);
-  /** Set to a text's id to put the cursor in its field; the field clears it. */
+  /** Set by `write` to put the cursor in a text's field; the field clears it. */
   focus = $state<string | null>(null);
+  /** Goes up each time a meme is saved, shared or copied: the stickers fly. */
+  party = $state(0);
   #key = '';
   #at = 0;
 
   layer = $derived(this.doc.layers.find((l) => l.id === this.selected));
   box = $derived(isBox(this.layer) ? this.layer : undefined);
+  /** The text last held, for the phone's one field while nothing is selected. */
+  #held = $state<string | null>(null);
   texts = $derived(texts(this.doc));
   /** Whose look the panel shows and changes: the selected text's, or all of them when nothing is selected. */
   looked = $derived<TextLayer[]>(isText(this.box) ? [this.box] : this.box ? [] : this.texts);
+  /** The text the phone's field writes: the selected one, else the last one, else the first. */
+  writing = $derived<TextLayer | undefined>(isText(this.box) ? this.box : (this.texts.find((l) => l.id === this.#held) ?? this.texts[0]));
   hasInk = $derived(this.doc.layers.some((l) => l.kind === 'ink'));
+
+  /** Holds a text without putting the cursor anywhere. */
+  hold(id: string) {
+    this.selected = this.#held = id;
+  }
+  /** Puts the cursor in a text's field. */
+  write(id: string) {
+    this.hold(id);
+    this.tool = 'select';
+    this.focus = id;
+  }
 
   open(doc: Doc) {
     this.doc = doc;
-    this.selected = null;
+    this.selected = this.#held = null;
     this.tool = 'select';
     this.past = [];
     this.future = [];

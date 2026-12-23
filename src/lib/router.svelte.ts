@@ -1,22 +1,23 @@
-// Three pages: the gallery (/), a template opened fresh (/t/<id>), and a meme kept on this device
-// (/edit#<id>: behind the #, so no request ever carries the id).
+// Four pages: the deck (/), every template at once (/all), a template opened fresh (/t/<id>), and a meme kept
+// on this device (/edit#<id>: behind the #, so no request ever carries the id).
 
 import { template } from '../../shared/templates.mjs';
 
-export type Route = { page: 'home' } | { page: 'template'; id: string } | { page: 'edit'; id: string };
+export type Route = { page: 'home' } | { page: 'all' } | { page: 'template'; id: string } | { page: 'edit'; id: string };
 
 export function parse(pathname: string, hash: string): Route {
   const t = /^\/t\/([a-z0-9-]+)\/?$/.exec(pathname);
   if (t && template(t[1])) return { page: 'template', id: t[1] };
   if (/^\/edit\/?$/.test(pathname) && /^#[a-z0-9]{4,}$/.test(hash)) return { page: 'edit', id: hash.slice(1) };
+  if (/^\/all\/?$/.test(pathname)) return { page: 'all' };
   return { page: 'home' };
 }
 const here = () => parse(location.pathname, location.hash);
 
 class Router {
   route = $state.raw<Route>(here());
-  /** Where the gallery was scrolled to when a meme was opened. */
-  #homeAt = 0;
+  /** How far down /all was scrolled when a meme was opened. */
+  #allAt = 0;
 
   constructor() {
     if (this.route.page === 'home' && location.pathname !== '/') history.replaceState(null, '', '/');
@@ -24,13 +25,13 @@ class Router {
   }
 
   go(path: string) {
-    if (this.route.page === 'home') this.#homeAt = scrollY;
+    this.#allAt = this.route.page === 'all' ? scrollY : 0;
     history.pushState({ inside: true }, '', path);
     this.route = here();
   }
 
-  /** The gallery. Back through the history when it came from there, so Back doesn't pile up. */
-  home() {
+  /** The way out: back through the history when there is one, so Back doesn't pile up; else the deck. */
+  leave() {
     if (history.state?.inside) history.back();
     else {
       history.replaceState(null, '', '/');
@@ -43,8 +44,8 @@ class Router {
     history.replaceState(history.state, '', `/edit#${id}`);
   }
 
-  get homeAt() {
-    return this.#homeAt;
+  get allAt() {
+    return this.#allAt;
   }
 }
 export const router = new Router();

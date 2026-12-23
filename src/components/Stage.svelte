@@ -105,7 +105,8 @@
     gesture++;
     const hit = layerAt(ed.doc, x, y, (e.pointerType === 'mouse' ? 4 : 12) / k);
     wasSelected = !!hit && hit.id === ed.selected;
-    ed.selected = hit?.id ?? null;
+    if (hit) ed.hold(hit.id);
+    else ed.selected = null;
     if (hit) drag = { layer: hit, x, y };
   }
 
@@ -148,7 +149,7 @@
   // A second tap on a text puts the cursor in its field. On `click`, which iOS lets open the keyboard.
   function click() {
     if (moved || ed.tool === 'draw') return;
-    if (wasSelected && ed.box && isText(ed.box)) ed.focus = ed.box.id;
+    if (wasSelected && ed.box && isText(ed.box)) ed.write(ed.box.id);
   }
 
   // ---- the frame's corners ------------------------------------------------------
@@ -235,29 +236,30 @@
 <style>
   .holder { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }
   .stage {
-    position: relative; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    box-shadow: 0 0 0 1px var(--ewo-line-strong), 0 18px 40px -26px var(--ewo-shadow-color); cursor: default;
+    position: relative; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: default;
+    border-radius: min(9px, var(--r)); box-shadow: 0 0 0 var(--bw) var(--line), var(--lift); animation: land 0.5s cubic-bezier(0.25, 1.6, 0.45, 1);
   }
-  .stage:focus-visible { outline-offset: 4px; }
+  @keyframes land { from { transform: rotate(-6deg) scale(0.88); } }
+  .stage:focus-visible { outline-offset: calc(var(--bw) + 3px); }
   .holding { cursor: move; }
   .drawing { cursor: crosshair; }
-  canvas { display: block; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
   .frame { position: absolute; left: 0; top: 0; pointer-events: none; }
-  /* Two lines, so the frame shows on any picture. */
-  .frame::before { content: ''; position: absolute; inset: -1px; border: 2px solid #ff4d8d; outline: 1px solid rgb(255 255 255 / 0.9); }
+  /* Black inside white, so the frame shows on any picture. */
+  .frame::before { content: ''; position: absolute; inset: -2px; border: 3px solid #141414; border-radius: min(8px, var(--r)); outline: 2px solid #fff; }
   /* Small to look at, large to touch; the touch area leans outwards, so a small text can still be held. */
   .grip {
     position: absolute; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
-    background: none; color: #1d1815; pointer-events: auto; touch-action: none; cursor: nwse-resize;
+    background: none; color: #141414; pointer-events: auto; touch-action: none; cursor: nwse-resize;
   }
   .grip.slant { cursor: nesw-resize; }
-  .grip::before { content: ''; position: absolute; left: calc(50% - 7px); top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #ff4d8d; }
+  .grip::before { content: ''; position: absolute; left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 16px; border-radius: min(5px, var(--r)); background: #fff; border: 3px solid #141414; }
   .grip :global(svg) { position: relative; }
-  .grip.turn { left: 50%; top: -28px; translate: -50% -50%; cursor: grab; }
-  .grip.turn.under { top: calc(100% + 28px); }
-  .turn::before { left: calc(50% - 13px); top: calc(50% - 13px); width: 26px; height: 26px; }
-  .hover { position: absolute; left: 0; top: 0; border: 1.5px solid #ff4d8d; opacity: 0.75; pointer-events: none; }
-  .guide { position: absolute; background: #ff4d8d; pointer-events: none; }
+  .grip.turn { left: 50%; top: -30px; translate: -50% -50%; cursor: grab; }
+  .grip.turn.under { top: calc(100% + 30px); }
+  .turn::before { left: calc(50% - 14px); top: calc(50% - 14px); width: 28px; height: 28px; border-radius: min(50%, var(--r) * 9); }
+  .hover { position: absolute; left: 0; top: 0; border: 2px dashed #141414; outline: 1px solid #fff; border-radius: min(8px, var(--r)); opacity: 0.8; pointer-events: none; }
+  .guide { position: absolute; background: #141414; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
   .v { left: 50%; top: 0; bottom: 0; width: 1px; }
   .h { top: 50%; left: 0; right: 0; height: 1px; }
 </style>

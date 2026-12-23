@@ -88,7 +88,7 @@ export function fileName(doc: Doc): string {
   return words ? `meme-${words}` : 'meme';
 }
 
-export const thumbOf = async (doc: Doc): Promise<Blob> => toBlob(await render(doc, 420), 'image/webp', 0.85);
+export const thumbOf = async (doc: Doc): Promise<Blob> => toBlob(await render(doc, 760), 'image/webp', 0.82);
 
 export function download(file: File) {
   const a = document.createElement('a');

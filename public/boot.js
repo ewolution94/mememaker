@@ -1,21 +1,35 @@
-// Applies the theme before first paint so there's no flash of the wrong one, and pins theme-color
-// to it, which colours an installed app's status bar: the one saved on this device, else
-// Dashboard's default (#ewo-config, which the server puts first in <head>), else the system's.
-// Mirrors src/lib/theme.svelte.ts and src/lib/defaults.ts; keep them in step.
+// Applies the theme before first paint so there's no flash of the wrong one: light or dark, as saved on
+// this device, else Dashboard's default (#ewo-config, which the server puts first in <head>), else the
+// system's; and the look (src/lib/looks.ts), with the first card's ground on theme-color, which colours an
+// installed app's status bar. Mirrors src/lib/theme.svelte.ts, src/lib/look.svelte.ts and
+// src/lib/defaults.ts; keep them in step (tests/looks.test.mjs).
 var ewoConfig = {};
 try {
   ewoConfig = JSON.parse(document.getElementById('ewo-config').textContent) || {};
 } catch (e) {}
 try {
   var theme;
+  var look;
   try {
     theme = localStorage.getItem('ewo:theme');
+    look = localStorage.getItem('mememaker:look');
   } catch (e) {}
   if (theme !== 'light' && theme !== 'dark') theme = ewoConfig.theme;
-  if (theme === 'light' || theme === 'dark') {
-    document.documentElement.dataset.theme = theme;
-    var metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < metas.length; i++) metas[i].content = theme === 'light' ? '#f5f4f1' : '#09090b';
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  // [light, dark]
+  var grounds = {
+    candy: ['#ff6b3d', '#391e19'],
+    stickers: ['#ffd02e', '#241130'],
+    marshmallow: ['#ffc9de', '#392e35'],
+    newspaper: ['#f3eee2', '#1b1814'],
+    computer: ['#0a7571', '#073937']
+  };
+  if (!Object.prototype.hasOwnProperty.call(grounds, look)) look = 'candy';
+  document.documentElement.dataset.look = look;
+  var metas = document.querySelectorAll('meta[name="theme-color"]');
+  for (var i = 0; i < metas.length; i++) {
+    var dark = theme === 'dark' || (theme !== 'light' && metas[i].media.indexOf('dark') !== -1);
+    metas[i].content = grounds[look][dark ? 1 : 0];
   }
 } catch (e) {}
 

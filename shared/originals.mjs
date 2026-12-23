@@ -1,6 +1,6 @@
 // The templates: the well-known memes under their usual names. The pictures aren't ours and aren't here: the browser
 // loads each from imgflip (its public list, https://imgflip.com/api, allows that; its terms ask for a link
-// back, which the gallery and the editor show). The first ones are the 100 most used of late 2026, in that
+// back, which /all and the editor show). The first ones are the 100 most used of late 2026, in that
 // order; the rest were on that list in earlier years (the Internet Archive keeps it). What is ours is where the text goes.
 //
 // A slot is [kind, x, y, width, height, turn] in per cent of the picture, so it reads off a grid laid over

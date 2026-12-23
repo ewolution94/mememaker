@@ -1,15 +1,16 @@
-/* Folio's shared tokens and fonts (vendor/ewo). The page stays neutral and lets the pictures bring the
-   colour; Mememaker's own pink marks the one main action and what's selected. Anton, the memes' own face,
-   sets the wordmark and the headings. */
+/* Folio's shared tokens and fonts (vendor/ewo), then the themes (looks.css), which dress both Folio's
+   elements and the app's own parts. */
 @import '../vendor/ewo/tokens/index.css';
 @import '../vendor/ewo/tokens/projects.css';
 @import '../vendor/ewo/tokens/base.css';
 @import './fonts.css';
+@import './looks.css';
 
 :root {
-  --display: 'Anton', 'Arial Narrow', sans-serif;
   --page-w: 1320px;
+  --deck-w: 1600px;
   --gutter: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --spring: cubic-bezier(0.3, 2, 0.5, 1);
 }
 
 /* Two quick taps on a control must not zoom the page (the workspace's learnings/ios-and-webkit.md). */
@@ -19,11 +20,16 @@
 
 html {
   overflow-x: clip;
+  background: var(--g);
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   min-height: 100dvh;
+  color: var(--ink);
+  background: var(--pattern), var(--g);
+  font-family: var(--body);
+  transition: background-color 0.45s;
 }
 
 a {
@@ -41,23 +47,45 @@ h1, h2, h3, p {
   margin: 0;
 }
 
-h1, h2 {
+h1, h2, .display, ewo-sheet > [slot='heading'] {
   font-family: var(--display);
   font-weight: 400;
-  letter-spacing: 0.01em;
-  line-height: 1.1;
+  line-height: 1.05;
+  text-transform: var(--case);
 }
+ewo-sheet > [slot='heading'] { font-size: calc(1.2rem * var(--size)); }
+/* Fredoka comes in one weight; without this a browser would fake a bolder one. */
+:root { font-synthesis-weight: none; }
 
-/* Section headings in the panels and sheets, as in the other apps. */
+/* Section headings in the panels and sheets. */
 .label {
   margin: 0;
-  font-family: var(--ewo-mono);
-  font-size: var(--ewo-text-2xs);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ewo-fg-3);
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(0.95rem * var(--size));
+  line-height: 1.2;
+  text-transform: var(--case);
+  color: inherit;
 }
+
+.pill, .ring {
+  border: var(--bw) solid var(--line);
+  color: var(--btn-ink);
+  background: var(--btn);
+  box-shadow: var(--bevel);
+  transition: transform 0.2s var(--spring), background-color 0.45s;
+}
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 62px; padding: 0 1.8rem; border-radius: var(--r-p);
+  font: 400 calc(1.12rem * var(--size)) / 1 var(--display); text-transform: var(--case); white-space: nowrap;
+}
+.pill.small { min-height: 46px; padding: 0 1.2rem; font-size: calc(0.94rem * var(--size)); }
+.ring { position: relative; flex: none; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border-radius: var(--r-p); color: var(--ring-ink); background: var(--ring); }
+.ring.small { width: 46px; height: 46px; border-width: min(3px, var(--bw)); }
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover, .ring:hover { transform: scale(1.06); }
+}
+.pill:active, .ring:active { transform: scale(0.93); }
 
 .sr {
   position: absolute;
@@ -70,8 +98,18 @@ h1, h2 {
 
 /* What a phone shows under a finger: Folio's pressFeedback sets [data-pressed]. */
 @media (hover: none) {
-  button[data-pressed],
-  a[data-pressed] {
+  button[data-pressed]:not(.pill, .ring),
+  a[data-pressed]:not(.pill, .cd) {
     opacity: 0.7;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Folio's settings button among the round ones of the bar. */
+ewo-settings-button.round::part(button) {
+  width: 46px; height: 46px; padding: 0; border: min(3px, var(--bw)) solid var(--line); border-radius: var(--r-p);
+  color: var(--ring-ink); background: var(--ring); box-shadow: var(--bevel);
+}
+@media (hover: hover) and (pointer: fine) { ewo-settings-button.round::part(button):hover { transform: scale(1.06); } }

@@ -1,7 +1,7 @@
 <!--
-  Making one meme. On a phone, from top to bottom: the bar, the meme, the texts, and the tools at the
-  thumb; the whole page is as tall as what the keyboard leaves (visualViewport), and the meme gives way to
-  the fields while somebody types. From 900 px the panel stands beside the meme.
+  Making one meme. On a phone it lies on the card's own colour, over the composer: one text at a time, and the
+  tools at the thumb. The whole page is as tall as what the keyboard leaves (visualViewport). From 900 px the
+  composer is a panel beside the meme with everything in it.
 -->
 <script lang="ts">
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -14,9 +14,9 @@
   import Undo from '@lucide/svelte/icons/undo-2';
   import { flushSync, onMount } from 'svelte';
   import Panel from './Panel.svelte';
+  import Burst from './Burst.svelte';
   import Save from './Save.svelte';
   import Stage from './Stage.svelte';
-  import Stickers from './Stickers.svelte';
   import { frame, newId, textLayer, W } from '../lib/doc.ts';
   import { ed, type Tool } from '../lib/editor.svelte.ts';
   import { importPicture, pictureIn, thumbOf } from '../lib/files.ts';
@@ -24,10 +24,10 @@
   import { router } from '../lib/router.svelte.ts';
   import { say } from '../lib/say.ts';
   import { putDraft } from '../lib/store.ts';
+  import { isWide } from '../lib/wide.svelte.ts';
 
   let { onsettings }: { onsettings: () => void } = $props();
   let saving = $state(false);
-  let sticking = $state(false);
   let view = $state({ top: 0, h: innerHeight });
   let keyboard = $state(false);
 
@@ -89,7 +89,7 @@
   });
   async function leave() {
     await keep();
-    router.home();
+    router.leave();
   }
 
   // ---- adding ---------------------------------------------------------------------
@@ -97,7 +97,7 @@
     const f = frame(ed.doc);
     const l = textLayer('classic', { x: 150, y: f.y + f.h / 2 - 70, w: 700, h: 140 });
     ed.add(l);
-    ed.focus = l.id;
+    ed.write(l.id);
   }
   async function addPicture(file: File | undefined) {
     if (!file) return;
@@ -114,7 +114,7 @@
   }
   const toggle = (tool: Tool) => {
     ed.tool = ed.tool === tool ? 'select' : tool;
-    if (ed.tool !== 'select') ed.selected = null;
+    if (ed.tool === 'draw' || ed.tool === 'space') ed.selected = null;
   };
 
   // ---- the keyboard -----------------------------------------------------------------
@@ -146,7 +146,7 @@
     } else if (cmd) return;
     else if (e.key.length === 1 && e.key !== ' ' && ed.box?.kind === 'text') {
       // Typed on a selected text: the letter lands in its field, which takes the cursor right now.
-      ed.focus = ed.box.id;
+      ed.write(ed.box.id);
       flushSync();
     } else if (e.altKey) return;
     else if (e.key === 'Escape') {
@@ -181,83 +181,78 @@
 
 <div class="shell" class:keyboard style:top="{view.top}px" style:height="{view.h}px">
   <header>
-    <ewo-button icon size="lg" variant="quiet" label={t('edit.back')} title={t('edit.back')} onclick={leave}><ArrowLeft size={21} /></ewo-button>
+    <button type="button" class="ring small" aria-label={t('edit.back')} title={t('edit.back')} onclick={leave}><ArrowLeft size={23} strokeWidth={2.6} aria-hidden="true" /></button>
     <div class="steps">
-      <ewo-button icon size="lg" variant="quiet" label={t('edit.undo')} title={t('edit.undo')} disabled={!ed.past.length} onclick={() => ed.undo()}><Undo size={20} /></ewo-button>
-      <ewo-button icon size="lg" variant="quiet" label={t('edit.redo')} title={t('edit.redo')} disabled={!ed.future.length} onclick={() => ed.redo()}><Redo size={20} /></ewo-button>
+      <button type="button" class="ring small" aria-label={t('edit.undo')} title={t('edit.undo')} disabled={!ed.past.length} onclick={() => ed.undo()}><Undo size={21} strokeWidth={2.4} aria-hidden="true" /></button>
+      <button type="button" class="ring small" aria-label={t('edit.redo')} title={t('edit.redo')} disabled={!ed.future.length} onclick={() => ed.redo()}><Redo size={21} strokeWidth={2.4} aria-hidden="true" /></button>
     </div>
-    <ewo-settings-button onclick={onsettings}></ewo-settings-button>
-    <button type="button" class="done" onclick={() => (saving = true)}>{t('edit.save')}</button>
+    <ewo-settings-button class="round" onclick={onsettings}></ewo-settings-button>
+    <button type="button" class="pill small done" onclick={() => (saving = true)}>{t('edit.save')}</button>
   </header>
 
-  <main><Stage /></main>
+  <main><Stage /><Burst /></main>
 
-  <aside><Panel /></aside>
-
-  <nav>
-    <button type="button" onclick={addText}><Type size={21} aria-hidden="true" />{t('add.text')}</button>
-    <button type="button" onclick={() => (sticking = true)}><Sticker size={21} aria-hidden="true" />{t('add.sticker')}</button>
-    <label><ImagePlus size={21} aria-hidden="true" />{t('add.picture')}<input type="file" accept="image/*,.heic,.heif" aria-label={t('add.picture')} onchange={(e) => { void addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>
-    <button type="button" aria-pressed={ed.tool === 'draw'} onclick={() => toggle('draw')}><Pencil size={21} aria-hidden="true" />{t('add.draw')}</button>
-    <button type="button" aria-pressed={ed.tool === 'space'} onclick={() => toggle('space')}><Space size={21} aria-hidden="true" />{t('add.space')}</button>
-  </nav>
+  <aside class="dock">
+    <nav aria-label={t('edit.tools')}>
+      {#if !isWide()}<button type="button" aria-pressed={ed.tool === 'look'} onclick={() => toggle('look')}><Type size={22} strokeWidth={2.2} aria-hidden="true" />{t('tab.look')}</button>{/if}
+      <button type="button" aria-pressed={ed.tool === 'sticker'} onclick={() => toggle('sticker')}><Sticker size={22} strokeWidth={2.2} aria-hidden="true" />{t('add.sticker')}</button>
+      <label><ImagePlus size={22} strokeWidth={2.2} aria-hidden="true" />{t('add.picture')}<input type="file" accept="image/*,.heic,.heif" aria-label={t('add.picture')} onchange={(e) => { void addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>
+      <button type="button" aria-pressed={ed.tool === 'draw'} onclick={() => toggle('draw')}><Pencil size={22} strokeWidth={2.2} aria-hidden="true" />{t('add.draw')}</button>
+      <button type="button" aria-pressed={ed.tool === 'space'} onclick={() => toggle('space')}><Space size={22} strokeWidth={2.2} aria-hidden="true" />{t('add.space')}</button>
+    </nav>
+    <div class="scroll"><Panel ontext={addText} ondone={() => (saving = true)} /></div>
+  </aside>
 </div>
 
-<Stickers bind:open={sticking} />
 <Save bind:open={saving} />
 
 <style>
   :global(html.editing) { overflow: hidden; overscroll-behavior: none; }
-  .shell {
-    position: fixed; left: 0; right: 0; display: grid; background: var(--ewo-bg);
-    grid-template: 'bar' var(--ewo-bar-h) 'stage' minmax(0, 52fr) 'panel' minmax(0, 48fr) 'tools' auto / minmax(0, 1fr);
-  }
-  .shell.keyboard { grid-template-rows: var(--ewo-bar-h) minmax(0, 50fr) minmax(0, 50fr) 0; }
-  header {
-    grid-area: bar; display: flex; align-items: center; gap: 0.35rem;
-    padding: 0 var(--gutter) 0 calc(var(--gutter) - 0.6rem);
-    background: var(--ewo-bg); border-bottom: 1px solid var(--ewo-line);
-  }
-  .steps { display: flex; margin-right: auto; }
-  .done { height: 2.5rem; margin-left: 0.4rem; padding: 0 1.15rem; border: 0; border-radius: var(--ewo-r-pill); background: var(--ewo-accent); color: light-dark(#fff, #2a0413); font-weight: 650; }
-  main { grid-area: stage; min-height: 0; padding: 22px 24px; background: var(--ewo-bg-sunk); overflow: clip; }
-  aside { grid-area: panel; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--ewo-line); }
-  nav {
-    grid-area: tools; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden;
-    padding: 0 max(0.4rem, env(safe-area-inset-left)) env(safe-area-inset-bottom);
-    border-top: 1px solid var(--ewo-line); background: var(--ewo-bg);
-  }
+  .shell { position: fixed; left: 0; right: 0; display: grid; background: var(--pattern), var(--g); grid-template: 'bar' auto 'stage' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); transition: background-color 0.45s; }
+  header { grid-area: bar; display: flex; align-items: center; gap: 8px; padding: 10px var(--gutter); }
+  .steps { display: flex; gap: 6px; margin-right: auto; }
+  .ring:disabled { opacity: 0.38; pointer-events: none; }
+  main { grid-area: stage; position: relative; min-height: 0; padding: 14px 26px 24px; overflow: clip; }
+  aside { grid-area: panel; display: flex; flex-direction: column-reverse; min-height: 0; max-height: 58vh; border-radius: min(28px, var(--r) * 1.4) min(28px, var(--r) * 1.4) 0 0; box-shadow: var(--bevel); }
+  .scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px var(--gutter) 10px; border-radius: inherit; }
+  nav { flex: none; display: flex; justify-content: space-between; gap: 2px; padding: 2px calc(var(--gutter) - 6px) calc(10px + env(safe-area-inset-bottom)); }
   nav > * {
-    position: relative; overflow: hidden; display: grid; justify-items: center; align-content: center; gap: 0.2rem; height: 3.6rem; padding: 0; border: 0;
-    background: none; color: var(--ewo-fg-2); font-size: var(--ewo-text-xs); font-weight: 500; cursor: pointer;
+    position: relative; overflow: hidden; flex: 1 1 0; max-width: 84px; display: grid; justify-items: center; align-content: center; gap: 3px; height: 56px; padding: 0; border: 0;
+    border-radius: min(16px, var(--r)); background: none; font-size: 0.8125rem; font-weight: 700; cursor: pointer; transition: background-color 0.2s, transform 0.2s var(--spring);
   }
-  nav [aria-pressed='true'] { color: var(--ewo-accent); }
+  nav > :active { transform: scale(0.93); }
+  nav [aria-pressed='true'] { background: var(--c); color: var(--on-c); }
   nav input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 0; opacity: 0; cursor: pointer; }
   nav label:focus-within { outline: var(--ewo-focus); outline-offset: -3px; }
   nav button:focus-visible { outline-offset: -3px; }
+  @media (max-width: 899.98px) {
+    .keyboard aside { max-height: none; }
+    .keyboard nav { display: none; }
+    .keyboard main { padding-block: 8px 14px; }
+  }
 
   /* On a wide monitor the bar's buttons, the meme and the panel keep together in the middle: --edit-w is
-     the meme at its largest (1100px), its padding and the panel. The grounds and lines run edge to edge. */
+     the meme at its largest (1100px), its padding and the panel. */
   @media (min-width: 900px) {
-    .shell, .shell.keyboard {
-      --edit-w: 1572px;
+    .shell {
+      --edit-w: 1640px;
       --side: max(0px, (100vw - var(--edit-w)) / 2);
-      grid-template: 'bar bar' var(--ewo-bar-h) 'stage tools' auto 'stage panel' minmax(0, 1fr) / minmax(0, 1fr) calc(400px + var(--side));
+      grid-template: 'bar bar' auto 'stage panel' minmax(0, 1fr) / minmax(0, 1fr) calc(464px + var(--side));
     }
-    header { padding: 0 calc(var(--gutter) + var(--side)) 0 calc(var(--gutter) - 0.6rem + var(--side)); }
-    main { padding: 36px 36px 36px calc(36px + var(--side)); }
-    aside { padding-right: var(--side); border-top: 0; border-left: 1px solid var(--ewo-line); }
-    nav { border-top: 0; border-left: 1px solid var(--ewo-line); border-bottom: 1px solid var(--ewo-line); padding: 0.3rem calc(0.6rem + var(--side)) 0.3rem 0.6rem; }
-    @media (hover: hover) and (pointer: fine) { nav > :hover { color: var(--ewo-fg); } }
+    header { padding: 16px calc(24px + var(--side)) 10px; }
+    main { padding: 14px 40px 40px calc(40px + var(--side)); }
+    aside { flex-direction: column; max-height: none; margin: 6px calc(24px + var(--side)) 24px 0; border-radius: min(28px, var(--r) * 1.4); }
+    nav { padding: 14px 16px 6px; }
+    nav > * { max-width: none; height: 60px; }
+    .scroll { padding: 12px 22px 22px; }
+    @media (hover: hover) and (pointer: fine) { nav > :hover:not([aria-pressed='true']) { background: var(--dock-2); } }
   }
   /* A phone on its side: the meme beside its texts, with the height it needs. */
-  @media (min-width: 560px) and (max-width: 899.98px) and (max-height: 500px) {
-    .shell { grid-template: 'bar bar' var(--ewo-bar-h) 'stage panel' minmax(0, 1fr) 'stage tools' auto / minmax(0, 1fr) minmax(0, 1fr); }
-    .shell.keyboard { grid-template: 'bar bar' 0 'stage panel' minmax(0, 1fr) 'stage tools' 0 / minmax(0, 1fr) minmax(0, 1fr); }
-    .shell.keyboard header { visibility: hidden; }
-    main { padding: 20px 24px; }
-    aside { border-top: 0; border-left: 1px solid var(--ewo-line); }
-    nav { border-left: 1px solid var(--ewo-line); }
+  @media (min-width: 560px) and (max-width: 899.98px) and (max-height: 520px) {
+    .shell { grid-template: 'stage bar' auto 'stage panel' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+    header { padding: 8px 12px 8px 0; }
+    main { padding: 18px 22px; }
+    aside { max-height: none; border-radius: min(20px, var(--r)) 0 0 0; }
+    .keyboard header { display: none; }
   }
-  @media (min-width: 640px) and (max-width: 899.98px) { nav, aside { justify-content: center; } aside > :global(*) { max-width: 640px; margin-inline: auto; } }
 </style>

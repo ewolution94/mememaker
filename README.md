@@ -9,7 +9,7 @@ desktop; English and German; light and dark; installable, and it works offline w
 **213 templates, loaded from imgflip** (`shared/originals.mjs`): their usual names, and where the text goes on
 each. The first 97 are its most used of late 2026, the rest were on that list in earlier years. The pictures
 belong to their owners and are never in this repo or on our server: the browser asks `i.imgflip.com` for them,
-and the gallery and the editor link back, which its terms ask for. imgflip sees the visitor's IP address and
+and the page with all of them and the editor link back, which its terms ask for. imgflip sees the visitor's IP address and
 which pictures were loaded; the settings say so. The service worker keeps each picture once it has been seen.
 
 **Any other template by its link** (`src/lib/imgflip.ts`): paste a link to imgflip into the search. The number in
@@ -22,7 +22,16 @@ places, any other as a picture of your own, kept on the device.
 it, and layers (text, pictures and stickers, ink). A doc is never changed in place, so undo is a list of
 docs (`src/lib/editor.svelte.ts`).
 
-**What you see is the file.** One function (`src/lib/draw.ts`) draws the editor, the gallery's thumbnails and
+**The deck** (`src/components/Deck.svelte`): the home is one card on top of the pile, dealt from the templates
+or from the memes kept here; only the cards near the top are on the page. `/all` shows and searches every
+template. The page wears the top card's colour.
+
+**Five themes** (`src/looks.css`, `src/lib/looks.ts`): Candy, Stickers, Marshmallow, Newspaper and Old computer,
+each light and dark, picked in the settings and applied by `public/boot.js` before first paint. A theme is a set
+of tokens; `tests/looks.test.mjs` keeps the three files in step and measures the contrast. A new one is a line
+in `looks.ts`, a block in `looks.css` and its ground in `boot.js`.
+
+**What you see is the file.** One function (`src/lib/draw.ts`) draws the editor, the kept memes' thumbnails and
 the export. Text is as large as its box allows, in whole words (`src/lib/fit.ts`). The export is a PNG or a
 JPG, 1000 to 2400 px wide and at most 4096 px tall. On a phone it goes to the share sheet.
 
@@ -68,7 +77,7 @@ stack from `deploy/portainer-stack.yml`.
 shared/      templates and stickers as data
 tools/       the drawing kit, the drawings, the link preview
 src/lib/     the model, drawing, storage, export, texts
-src/components/  gallery, editor, stage, panels, sheets
+src/components/  the deck, all templates, the editor with its stage and composer, sheets
 server/      the production server (on vendor/ewo/server)
 vendor/ewo/  Folio's tokens, elements, fonts and server: change them in Folio, then vendor again
 tests/       unit tests; tests/e2e in real browsers

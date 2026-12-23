@@ -1,0 +1,198 @@
+/* The themes. Each is the same app in other clothes: colours, one display face, corners, outlines.
+     --c         the colour of the card on top (src/lib/look.svelte.ts changes it as the cards go by)
+     --g         the page behind the deck
+     --ink       writing on --g              --on-c   writing on --c
+     --line      outlines on --g             --btn    the main button, with --btn-ink on it
+     --ring      the round buttons' fill     --dock   the surface at the bottom and beside the meme, with
+                                             --dock-ink, --dock-ink-2 (small print) and --dock-2 (what lies on it)
+   Light and dark are the two sides of light-dark(), as everywhere in the family. The settings show each theme
+   in its own clothes, so the rules hang on [data-look] anywhere, not on the page alone. */
+
+/* Registered, so light-dark() is settled where a theme is declared: the dock has a colour scheme of its own,
+   and would otherwise pick its side by that. */
+@property --c { syntax: '<color>'; inherits: true; initial-value: #ff6b3d; }
+@property --dock { syntax: '<color>'; inherits: true; initial-value: #141414; }
+@property --dock-2 { syntax: '<color>'; inherits: true; initial-value: #2e2e2e; }
+@property --pick { syntax: '<color>'; inherits: true; initial-value: #ff6b3d; }
+@property --pick-ink { syntax: '<color>'; inherits: true; initial-value: #141414; }
+@property --dock-ink { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --dock-ink-2 { syntax: '<color>'; inherits: true; initial-value: #cbc8c4; }
+
+:root,
+[data-look] {
+  /* Candy, and what the others start from. */
+  --display: 'Bowlby One', 'Arial Black', sans-serif;
+  --size: 1; /* the display face's own size next to Bowlby One */
+  --case: none;
+  --body: 'Archivo', system-ui, sans-serif;
+  --bw: 4px;
+  --r: 20px;
+  --r-s: 14px;
+  --r-p: 99px;
+  --c: #ff6b3d;
+  --g: light-dark(#ff6b3d, #391e19);
+  --ink: light-dark(#141414, #f7f3ee);
+  --line: light-dark(#141414, var(--c));
+  --btn: light-dark(#141414, var(--c));
+  --btn-ink: light-dark(#ffffff, #141414);
+  --on-c: #141414;
+  --ring: transparent;
+  --ring-ink: var(--ink);
+  --dock: light-dark(#141414, #050505);
+  --dock-2: light-dark(#2e2e2e, #242424);
+  --dock-ink: #ffffff;
+  --dock-ink-2: #cbc8c4;
+  --dock-scheme: dark;
+  --field: #ffffff;
+  --pick: var(--c); /* what's selected on the dock, with --pick-ink on it */
+  --pick-ink: var(--on-c);
+  --sheet: light-dark(#ffffff, #1b191a);
+  --lift: 0 0 #0000;
+  --bevel: 0 0 #0000;
+  --pattern: none;
+  --aside: none;
+}
+
+[data-look='stickers'] {
+  --display: 'Titan One', 'Arial Black', sans-serif;
+  --size: 1.12;
+  --bw: 6px;
+  --r: 18px;
+  --c: #dd1f66;
+  --g: light-dark(#ffd02e, #241130);
+  --ink: light-dark(#2b1233, #ffffff);
+  --line: #ffffff;
+  --btn: var(--c);
+  --btn-ink: #ffffff;
+  --on-c: #ffffff;
+  --ring: #ffffff;
+  --ring-ink: #2b1233;
+  --dock: light-dark(#2b1233, #12071a);
+  --dock-2: light-dark(#4a2a55, #2f1a3a);
+  --dock-ink-2: #dccbe2;
+  --sheet: light-dark(#ffffff, #21122b);
+  --lift: 0 3px 0 rgb(43 18 51 / 0.2), 0 14px 26px -12px rgb(43 18 51 / 0.6);
+  --pattern: radial-gradient(light-dark(#ffbf0a, #38204a) 2.2px, transparent 2.7px) 0 0 / 26px 26px;
+}
+
+[data-look='marshmallow'] {
+  --display: 'Fredoka', 'Arial Rounded MT Bold', sans-serif;
+  --size: 1.16;
+  --bw: 6px;
+  --r: 32px;
+  --r-s: 18px;
+  --c: #ffc9de;
+  --g: light-dark(#ffc9de, #392e35);
+  --ink: light-dark(#4a2545, #fdeff7);
+  --line: light-dark(#ffffff, var(--c));
+  --btn: light-dark(#7d3a73, var(--c));
+  --btn-ink: light-dark(#ffffff, #3c1c38);
+  --on-c: #4a2545;
+  --ring: light-dark(#ffffff, transparent);
+  --dock: light-dark(#ffffff, #1b111b);
+  --dock-2: light-dark(#f6eaf3, #33222f);
+  --dock-ink: light-dark(#4a2545, #fdeff7);
+  --dock-ink-2: light-dark(#75506f, #d6bfd0);
+  --dock-scheme: light dark;
+  --field: light-dark(#f6eaf3, #ffffff);
+  --pick: light-dark(#7d3a73, var(--c));
+  --pick-ink: light-dark(#ffffff, #4a2545);
+  --sheet: light-dark(#ffffff, #231723);
+  --lift: 0 16px 34px -18px light-dark(rgb(120 50 105 / 0.55), rgb(0 0 0 / 0.7));
+}
+
+[data-look='newspaper'] {
+  --display: 'Anton', 'Arial Narrow', sans-serif;
+  --size: 1.22;
+  --case: uppercase;
+  --bw: 3px;
+  --r: 0px;
+  --r-s: 0px;
+  --r-p: 0px;
+  --c: #cc2217;
+  --g: light-dark(#f3eee2, #1b1814);
+  --ink: light-dark(#17130f, #f3eee2);
+  --line: light-dark(#17130f, #f3eee2);
+  --btn: light-dark(#17130f, #f3eee2);
+  --btn-ink: light-dark(#f3eee2, #17130f);
+  --on-c: #ffffff;
+  --dock: light-dark(#17130f, #0c0a08);
+  --dock-2: light-dark(#35302a, #2a2621);
+  --dock-ink: #f3eee2;
+  --dock-ink-2: #cdc5b5;
+  --sheet: light-dark(#fbf8f0, #211d18);
+  --lift: 7px 7px 0 light-dark(rgb(23 19 15 / 0.2), rgb(0 0 0 / 0.55));
+  --pattern: radial-gradient(light-dark(rgb(23 19 15 / 0.13), rgb(243 238 226 / 0.07)) 1px, transparent 1.4px) 0 0 / 7px 7px;
+  --aside: grayscale(1) contrast(1.15);
+}
+
+[data-look='computer'] {
+  --display: 'Jersey 15', 'Courier New', monospace;
+  --size: 1.4;
+  --bw: 2px;
+  --r: 0px;
+  --r-s: 0px;
+  --r-p: 0px;
+  --hi: light-dark(#fffdf8, #6a645b);
+  --lo: light-dark(#847c6e, #161412);
+  --c: #d01b62;
+  --g: light-dark(#0a7571, #073937);
+  --ink: #ffffff;
+  --line: light-dark(#1b1713, #000000);
+  --btn: light-dark(#d8d2c6, #45403a);
+  --btn-ink: light-dark(#1b1713, #f5f0e6);
+  --on-c: #ffffff;
+  --ring: var(--btn);
+  --ring-ink: var(--btn-ink);
+  --dock: light-dark(#d8d2c6, #34302b);
+  --dock-2: light-dark(#f6f2ea, #1e1b18);
+  --dock-ink: light-dark(#1b1713, #f5f0e6);
+  --dock-ink-2: light-dark(#4d463c, #cdc5b8);
+  --dock-scheme: light dark;
+  --sheet: light-dark(#ece7dc, #34302b);
+  --lift: 6px 6px 0 rgb(0 0 0 / 0.3);
+  --bevel: inset 2px 2px var(--hi), inset -2px -2px var(--lo);
+  --pattern: conic-gradient(rgb(0 0 0 / 0.07) 25%, transparent 0 50%, rgb(0 0 0 / 0.07) 0 75%, transparent 0) 0 0 / 8px 8px;
+}
+
+/* Folio's elements in these clothes. */
+:root {
+  --ewo-sans: var(--body);
+  --ewo-accent: var(--c);
+  --ewo-accent-ink: var(--on-c);
+  --ewo-invert: var(--btn);
+  --ewo-invert-ink: var(--btn-ink);
+  --ewo-bg: var(--sheet);
+  --ewo-bg-raised: var(--sheet);
+  --ewo-r-xs: min(6px, var(--r));
+  --ewo-r-sm: min(12px, var(--r));
+  --ewo-r-md: var(--r-s);
+  --ewo-r-lg: var(--r);
+  --ewo-r-xl: min(28px, var(--r));
+  --ewo-r-pill: var(--r-p);
+  --ewo-focus: 3px solid var(--ink);
+}
+
+/* The dark surface at the bottom, beside the meme and behind the page with every template. */
+.dock {
+  color-scheme: var(--dock-scheme);
+  color: var(--dock-ink);
+  background: var(--dock);
+  --c: var(--pick);
+  --on-c: var(--pick-ink);
+  --ewo-accent: var(--c);
+  --ewo-bg: var(--dock-2);
+  --ewo-bg-raised: var(--dock-2);
+  --ewo-fg: var(--dock-ink);
+  --ewo-fg-2: var(--dock-ink-2);
+  --ewo-fg-3: var(--dock-ink-2);
+  --ewo-fill: var(--dock-2);
+  --ewo-fill-2: var(--dock-2);
+  --ewo-fill-3: color-mix(in srgb, var(--dock-ink) 18%, var(--dock));
+  --ewo-line: transparent;
+  --ewo-line-strong: color-mix(in srgb, var(--dock-ink) 26%, transparent);
+  --ewo-invert: var(--c);
+  --ewo-invert-ink: var(--on-c);
+  --ewo-focus: 3px solid var(--dock-ink);
+  --ewo-highlight: none;
+}

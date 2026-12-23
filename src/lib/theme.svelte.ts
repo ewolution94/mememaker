@@ -8,7 +8,6 @@ import { themeShift } from '../../vendor/ewo/elements/theme-shift.js';
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 const KEY = 'ewo:theme';
-const PAGE = { light: '#f5f4f1', dark: '#09090b' };
 const media = matchMedia('(prefers-color-scheme: dark)');
 
 /** The pick, with Default standing for Dashboard's theme: light, dark, or `system`. */
@@ -54,12 +53,7 @@ class Theme {
       if (next === 'system') localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, next);
     } catch {}
-    // Folio's --ewo-bg is a light-dark() pair, which a custom property reads back unresolved, so
-    // the page colours are written out here (as in boot.js). "system" gives each meta its own.
-    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-      const own = meta.media.includes('dark') ? 'dark' : 'light';
-      meta.content = PAGE[shown === 'system' ? own : shown];
-    }
+    // The status bar's colour follows the card on top (look.svelte.ts).
   }
 }
 

@@ -1,4 +1,4 @@
-// Draws a meme on a canvas: the same function for the editor, the gallery's thumbnails and the file
+// Draws a meme on a canvas: the same function for the editor, the kept memes' thumbnails and the file
 // that's saved, so what you see is what you get.
 
 import { fit, wrap } from './fit.ts';

@@ -20,11 +20,16 @@
     "check:originals": "node tools/check-originals.mjs"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/bangers": "^5.3.1",
+    "@fontsource/bowlby-one": "^5.3.1",
     "@fontsource/comic-neue": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/jersey-15": "^5.3.1",
     "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/titan-one": "^5.3.1",
     "@lucide/svelte": "^1.89.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",

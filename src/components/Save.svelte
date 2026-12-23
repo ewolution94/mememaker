@@ -61,11 +61,16 @@
       localStorage.setItem(KEY, next);
     } catch {}
   }
+  function done() {
+    open = false;
+    ed.selected = null;
+    ed.party++;
+  }
   async function share() {
     if (!made) return;
     try {
       await navigator.share({ files: [made.file] });
-      open = false;
+      done();
     } catch (e) {
       if ((e as Error).name !== 'AbortError') save();
     }
@@ -74,14 +79,14 @@
     if (!made) return;
     download(made.file);
     say(t('say.saved'), { tone: 'ok' });
-    open = false;
+    done();
   }
   async function copy() {
     if (!made) return;
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': made.file })]);
       say(t('say.copied'), { tone: 'ok' });
-      open = false;
+      done();
     } catch {
       say(t('say.noCopy'), { tone: 'bad', duration: 5000 });
     }
@@ -118,7 +123,7 @@
   .shot { display: grid; place-items: center; height: min(46dvh, 420px); border-radius: var(--ewo-r-sm); background: var(--ewo-fill-2); padding: 10px; color: var(--ewo-fg-2); }
   img { display: block; max-width: 100%; max-height: calc(min(46dvh, 420px) - 20px); }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  .facts { font-size: var(--ewo-text-xs); color: var(--ewo-fg-3); }
+  .facts { font-size: var(--ewo-text-xs); color: var(--ewo-fg-2); }
   .note { color: var(--ewo-fg-2); font-size: var(--ewo-text-sm); }
   .acts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; }
 </style>
