@@ -29,6 +29,9 @@ template. The page wears the top card's colour, and so does the tile behind the 
 pile: a swipe to either side throws the card off, and the button brings back what was on top before. From 900 px
 it's a row with neighbours, and a swipe or an arrow key goes that way.
 
+**Favourites** (`src/lib/favourites.svelte.ts`): a heart beside the name and on `/all` puts a template on a pile of
+its own, the latest first, kept in this browser. The text boxes on the cards can be switched off in the settings.
+
 **Five themes** (`src/looks.css`, `src/lib/looks.ts`): Candy, Stickers, Marshmallow, Newspaper and Old computer,
 each light and dark, picked in the settings and applied by `public/boot.js` before first paint. A theme is a set
 of tokens; `tests/looks.test.mjs` keeps the three files in step and measures the contrast. A new one is a line
