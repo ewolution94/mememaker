@@ -352,6 +352,26 @@ test('every template opens with its picture and all its fields', DESK, async (pa
   }
 });
 
+test('on a wide monitor the bar ends where the content does, in the gallery and the editor', DESK, async (page) => {
+  const at = (sel) => page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [Math.round(b.left), Math.round(innerWidth - b.right)]; }, sel);
+  for (const width of [1440, 2560, 3440]) {
+    await page.setViewportSize({ width, height: 1300 });
+    await page.goto(base);
+    await page.waitForSelector('main .grid .tile');
+    const [left, right] = await at('main .bar');
+    assert.equal((await at('header h1'))[0], left, `${width}: the name starts with the content`);
+    assert.equal((await at('header ewo-settings-button'))[1], right, `${width}: Settings ends with it`);
+
+    await page.goto(`${base}/t/${await page.getAttribute('main .grid .tile', 'href').then((h) => h.split('/').pop())}`);
+    await page.waitForSelector('.shell .stage');
+    const side = Math.max(0, (width - 1572) / 2);
+    assert.ok(Math.abs((await at('.shell .done'))[1] - side - 16) <= 1, `${width}: Save ends with the panel`);
+    assert.ok(Math.abs((await at('.shell header ewo-button'))[0] - side - 6) <= 1, `${width}: Back starts with the meme`);
+    assert.ok(Math.abs(width - (await at('.shell aside'))[0] - 400 - side) <= 1, `${width}: the panel stands beside the meme`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${width}: no sideways scroll`);
+  }
+});
+
 test('the splash plays its move and lifts', PHONE, async (page) => {
   await page.addInitScript(() => {
     window.seen = new Set();

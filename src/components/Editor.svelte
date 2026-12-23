@@ -231,11 +231,18 @@
   nav label:focus-within { outline: var(--ewo-focus); outline-offset: -3px; }
   nav button:focus-visible { outline-offset: -3px; }
 
+  /* On a wide monitor the bar's buttons, the meme and the panel keep together in the middle: --edit-w is
+     the meme at its largest (1100px), its padding and the panel. The grounds and lines run edge to edge. */
   @media (min-width: 900px) {
-    .shell, .shell.keyboard { grid-template: 'bar bar' var(--ewo-bar-h) 'stage tools' auto 'stage panel' minmax(0, 1fr) / minmax(0, 1fr) 400px; }
-    main { padding: 36px; }
-    aside { border-top: 0; border-left: 1px solid var(--ewo-line); }
-    nav { border-top: 0; border-left: 1px solid var(--ewo-line); border-bottom: 1px solid var(--ewo-line); padding: 0.3rem 0.6rem; }
+    .shell, .shell.keyboard {
+      --edit-w: 1572px;
+      --side: max(0px, (100vw - var(--edit-w)) / 2);
+      grid-template: 'bar bar' var(--ewo-bar-h) 'stage tools' auto 'stage panel' minmax(0, 1fr) / minmax(0, 1fr) calc(400px + var(--side));
+    }
+    header { padding: 0 calc(var(--gutter) + var(--side)) 0 calc(var(--gutter) - 0.6rem + var(--side)); }
+    main { padding: 36px 36px 36px calc(36px + var(--side)); }
+    aside { padding-right: var(--side); border-top: 0; border-left: 1px solid var(--ewo-line); }
+    nav { border-top: 0; border-left: 1px solid var(--ewo-line); border-bottom: 1px solid var(--ewo-line); padding: 0.3rem calc(0.6rem + var(--side)) 0.3rem 0.6rem; }
     @media (hover: hover) and (pointer: fine) { nav > :hover { color: var(--ewo-fg); } }
   }
   /* A phone on its side: the meme beside its texts, with the height it needs. */
