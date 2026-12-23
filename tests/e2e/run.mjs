@@ -176,10 +176,104 @@ test('two memes of your own are a pile too: each swipe slips one under the other
   }
 });
 
+test('a heart puts a template on the favourites pile, first in line, still there next time; taking it out can be undone', PHONE, async (page) => {
+  await page.goto(base);
+  const heart = (name) => button(page, `Favourite: ${name}`);
+  await heart('Drake Hotline Bling').click();
+  assert.equal(await heart('Drake Hotline Bling').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await heart('Two Buttons').getAttribute('aria-pressed'), 'false');
+  await heart('Two Buttons').click();
+  // From the page with all of them too, without opening the template.
+  await page.getByRole('link', { name: 'All 213 memes' }).click();
+  await heart('Surprised Koala').click();
+  assert.equal(new URL(page.url()).pathname, '/all');
+  assert.equal(await heart('Two Buttons').getAttribute('aria-pressed'), 'true');
+  await button(page, 'Back').click();
+  await page.reload();
+  await button(page, 'Favourites 3').click();
+  assert.equal(await who(page), 'Surprised Koala');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await who(page), 'Two Buttons');
+  // Into the template and back: still on this pile, on this card.
+  await page.getByRole('link', { name: 'Write on it' }).click();
+  await field(page, 0).waitFor();
+  await button(page, 'Back').click();
+  await button(page, 'Favourites 3').waitFor();
+  assert.equal(await page.locator('.hearts').getAttribute('aria-pressed'), 'true');
+  assert.equal(await who(page), 'Two Buttons');
+  // Out of the pile, and back to where it lay.
+  await heart('Two Buttons').click();
+  await button(page, 'Favourites 2').waitFor();
+  assert.equal(await who(page), 'Drake Hotline Bling');
+  await button(page, 'Undo').click();
+  await button(page, 'Favourites 3').waitFor();
+  assert.equal(await who(page), 'Two Buttons');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('mememaker:favourites'))), ['surprised-koala', 'two-buttons', 'drake-hotline-bling']);
+});
+
+test('the last heart gone, the templates are back; what was kept is checked when it is read', PHONE, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => localStorage.setItem('mememaker:favourites', '["two-buttons","no-such-template",7,"two-buttons"]'));
+  await page.reload();
+  await button(page, 'Favourites 1').click();
+  await button(page, 'Favourite: Two Buttons').click();
+  await page.waitForFunction(() => !document.querySelector('.which'));
+  assert.equal(await who(page), 'Two Buttons');
+  await page.evaluate(() => localStorage.setItem('mememaker:favourites', '{broken'));
+  await page.reload();
+  await top(page).waitFor();
+  assert.equal(await page.locator('.which').count(), 0);
+});
+
+test('no name is cut off on a phone or a laptop, and the heart stands right beside it', PHONE, async (page) => {
+  await page.goto(base);
+  await top(page).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[390, 844], [320, 640], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const bad = await page.evaluate(async () => {
+      const out = [];
+      const words = document.querySelector('.who span');
+      for (let i = 0; i < 213; i++) {
+        await new Promise((r) => setTimeout(r));
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const lines = [...range.getClientRects()];
+        const line = parseFloat(getComputedStyle(words).lineHeight);
+        const rows = Math.round(words.scrollHeight / line);
+        const room = Number(getComputedStyle(words).webkitLineClamp);
+        const gap = document.querySelector('.title .heart').getBoundingClientRect().left - Math.max(...lines.map((r) => r.right));
+        if (rows > room || gap > 16 || gap < -1) out.push(`${words.textContent}: ${rows} rows of ${room}, heart ${Math.round(gap)} px away`);
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      }
+      return out;
+    });
+    assert.deepEqual(bad, [], `${width} px`);
+  }
+});
+
+test('the text boxes on the cards can be switched off, and stay off', PHONE, async (page) => {
+  await page.goto(base);
+  await page.locator('.cd i').first().waitFor();
+  await page.locator('ewo-settings-button').click();
+  await page.locator('ewo-switch', { hasText: 'Text boxes on the cards' }).click();
+  await page.waitForFunction(() => !document.querySelector('.cd i'));
+  await page.reload();
+  await top(page).waitFor();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.cd i').count(), 0);
+  await page.locator('ewo-settings-button').click();
+  await page.locator('ewo-switch', { hasText: 'Text boxes on the cards' }).click();
+  await page.locator('.cd i').first().waitFor();
+});
+
 test('the home fits a small phone, one on its side and a desktop in German, with a pile of your own', { ...PHONE, locale: 'de-DE', lang: null }, async (page) => {
   await page.goto(`${base}/t/distracted-boyfriend`);
   await field(page, 0).fill('Meins');
   await until(page, ([d]) => d?.doc.layers[0].text === 'Meins');
+  await page.evaluate(() => localStorage.setItem('mememaker:favourites', '["two-buttons","drake-hotline-bling"]'));
   for (const look of ['candy', 'stickers', 'marshmallow', 'newspaper', 'computer']) {
     await page.evaluate((l) => localStorage.setItem('mememaker:look', l), look);
     await page.goto(base);
@@ -190,7 +284,7 @@ test('the home fits a small phone, one on its side and a desktop in German, with
       await settled(page);
       const out = await page.evaluate(() => {
         const box = (el) => el.getBoundingClientRect(), track = box(document.querySelector('.which'));
-        const cut = [...document.querySelectorAll('.home :is(.ring, .pill, .all, .which, ewo-settings-button)')].filter((el) => box(el).left < 8 || box(el).right > innerWidth - 8);
+        const cut = [...document.querySelectorAll('.home :is(.ring, .pill, .all, .which, .heart, ewo-settings-button)')].filter((el) => box(el).left < 8 || box(el).right > innerWidth - 8);
         const spilt = [...document.querySelectorAll('.which button')].filter((el) => box(el).left < track.left - 1 || box(el).right > track.right + 1 || el.scrollWidth > el.clientWidth);
         return [...cut, ...spilt].map((el) => el.className || el.textContent);
       });

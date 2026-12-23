@@ -1,6 +1,7 @@
 <!-- Settings, the family's way: Folio's sheet, General first (language, light or dark), then the app's own themes, the keys, privacy, feedback. -->
 <script lang="ts">
   import type { Language, Theme } from '../lib/defaults.ts';
+  import { deck } from '../lib/deck.svelte.ts';
   import { language, locale, setLanguage, t } from '../lib/i18n.svelte.ts';
   import { look } from '../lib/look.svelte.ts';
   import { dress, LOOKS, type LookId } from '../lib/looks.ts';
@@ -53,6 +54,9 @@
           </button>
         {/each}
       </div>
+      <ewo-switch row class="boxes" checked={deck.boxes} onchange={(e: CustomEvent<{ checked: boolean }>) => deck.showBoxes(e.detail.checked)}>
+        {t('settings.boxes')}<span slot="hint">{t('settings.boxesHint')}</span>
+      </ewo-switch>
     </section>
     {#if !touchOnly}
       <section>
@@ -82,6 +86,7 @@
   section + section { padding-top: 1.1rem; border-top: 1px solid var(--ewo-line); }
   .feedback:has(ewo-feedback:not(:defined)) { display: none; }
   p { color: var(--ewo-fg-2); line-height: 1.55; }
+  .boxes { margin-top: 0.5rem; }
   .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .looks button { display: grid; gap: 7px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; }
   .looks button:focus-visible { outline: none; }

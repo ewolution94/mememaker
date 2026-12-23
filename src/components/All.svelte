@@ -6,8 +6,10 @@
   import { onMount } from 'svelte';
   import { TEMPLATES, type Template } from '../../shared/templates.mjs';
   import Drop from './Drop.svelte';
+  import Heart from './Heart.svelte';
   import Thumb from './Thumb.svelte';
   import { deck } from '../lib/deck.svelte.ts';
+  import { favourites } from '../lib/favourites.svelte.ts';
   import { locale, t } from '../lib/i18n.svelte.ts';
   import { look } from '../lib/look.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
@@ -66,7 +68,7 @@
         {#each cols as col, i (i)}
           <ul>
             {#each col.items as item (item.id)}
-              <li><a class="tile" href="/t/{item.id}" onclick={(e) => open(e, `/t/${item.id}`)}><Thumb template={item} /><span class="name">{item.name[locale()]}</span></a></li>
+              <li><a class="tile" href="/t/{item.id}" onclick={(e) => open(e, `/t/${item.id}`)}><Thumb template={item} /><span class="name">{item.name[locale()]}</span></a><Heart on={favourites.has(item.id)} name={item.name[locale()]} size={21} onclick={() => (favourites.has(item.id) ? favourites.drop(item.id) : favourites.add(item.id))} /></li>
             {/each}
           </ul>
         {/each}
@@ -94,6 +96,16 @@
   main { padding-block: 8px calc(4rem + env(safe-area-inset-bottom)); }
   ul { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
   .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
+  li { position: relative; }
+  li > :global(.heart) { position: absolute; top: 4px; right: 4px; color: #fff; }
+  /* A dark disc behind it, for white pictures. */
+  li > :global(.heart)::before { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: inherit; background: rgb(20 20 20 / 0.62); }
+  li > :global(.heart) { isolation: isolate; }
+  /* With a mouse it waits until it's wanted, so two hundred of them don't stand on the pictures. */
+  @media (hover: hover) and (pointer: fine) {
+    li > :global(.heart[aria-pressed='false']) { opacity: 0; transition: opacity 0.15s; }
+    li:is(:hover, :focus-within) > :global(.heart) { opacity: 1; }
+  }
   .tile { display: grid; gap: 0.45rem; }
   .tile :global(.pic) { border-radius: var(--r-s); transition: transform 0.2s var(--spring); }
   .name { font-size: 0.875rem; font-weight: 700; line-height: 1.25; }
