@@ -176,6 +176,73 @@ test('two memes of your own are a pile too: each swipe slips one under the other
   }
 });
 
+test('the home fits a small phone, one on its side and a desktop in German, with a pile of your own', { ...PHONE, locale: 'de-DE', lang: null }, async (page) => {
+  await page.goto(`${base}/t/distracted-boyfriend`);
+  await field(page, 0).fill('Meins');
+  await until(page, ([d]) => d?.doc.layers[0].text === 'Meins');
+  for (const look of ['candy', 'stickers', 'marshmallow', 'newspaper', 'computer']) {
+    await page.evaluate((l) => localStorage.setItem('mememaker:look', l), look);
+    await page.goto(base);
+    await page.evaluate(() => document.fonts.ready);
+    await button(page, 'Deine 1').click();
+    for (const [width, height] of [[390, 844], [360, 700], [320, 640], [844, 390], [667, 375], [1024, 768], [1440, 860]]) {
+      await page.setViewportSize({ width, height });
+      await settled(page);
+      const out = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect(), track = box(document.querySelector('.which'));
+        const cut = [...document.querySelectorAll('.home :is(.ring, .pill, .all, .which, ewo-settings-button)')].filter((el) => box(el).left < 8 || box(el).right > innerWidth - 8);
+        const spilt = [...document.querySelectorAll('.which button')].filter((el) => box(el).left < track.left - 1 || box(el).right > track.right + 1 || el.scrollWidth > el.clientWidth);
+        return [...cut, ...spilt].map((el) => el.className || el.textContent);
+      });
+      assert.deepEqual(out, [], `${look} at ${width}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+});
+
+test('templates and your own memes are named side by side, and each leads back to where it was', PHONE, async (page) => {
+  await page.goto(base);
+  await top(page).waitFor();
+  assert.equal(await page.locator('.which').count(), 0);
+  await page.goto(`${base}/t/distracted-boyfriend`);
+  await field(page, 0).fill('Mine');
+  await until(page, ([d]) => d?.doc.layers[0].text === 'Mine');
+  await button(page, 'Back').click();
+  await button(page, 'Yours 1').click();
+  assert.equal(await who(page), 'Mine');
+  const pressed = () => page.locator('.which [aria-pressed="true"]').allTextContents();
+  assert.deepEqual(await pressed(), ['Yours1']);
+  // The one that's on stays on, and the arrow keys still turn the deck, not the switch.
+  await button(page, 'Yours 1').click();
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await pressed(), ['Yours1']);
+  await button(page, 'Templates').click();
+  assert.equal(await who(page), 'Distracted Boyfriend');
+  assert.deepEqual(await pressed(), ['Templates']);
+  await page.getByRole('link', { name: 'All 213 memes' }).waitFor();
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await noSideways(page);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.which button')].every((b) => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth - 10)), `${width}: cut off`);
+  }
+});
+
+test('the editor’s bar fits small phones in German too, in every theme', { ...PHONE, locale: 'de-DE', lang: null }, async (page) => {
+  for (const look of ['candy', 'stickers', 'marshmallow', 'newspaper', 'computer']) {
+    await page.goto(base);
+    await page.evaluate((l) => localStorage.setItem('mememaker:look', l), look);
+    await page.goto(`${base}/t/drake-hotline-bling`);
+    await button(page, 'Speichern').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [390, 375, 360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const [back, steps, settings] = await page.evaluate(() => [...document.querySelectorAll('.shell header > *')].map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right]; }));
+      assert.ok(settings[1] <= width - 10 && back[1] < steps[0] && steps[1] < settings[0], `${look} at ${width}: ${JSON.stringify([back, steps, settings])}`);
+      assert.ok(Math.abs(steps[0] + steps[1] - width) <= 2, `${look} at ${width}: not in the middle`);
+    }
+  }
+});
+
 test('the cat beside the name stands on the colour of the card', PHONE, async (page) => {
   await page.goto(base);
   const tile = () => page.locator('h1 .mark').evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -650,7 +717,9 @@ test('on a wide monitor the bar ends where the content does: the deck, all of th
     await page.goto(`${base}/t/drake-hotline-bling`);
     await page.waitForSelector('.shell .stage');
     const side = Math.max(0, (width - 1640) / 2);
-    assert.ok(Math.abs((await at('.shell .done'))[1] - side - 24) <= 1, `${width}: Save ends with the panel`);
+    assert.ok(Math.abs((await at('.shell header ewo-settings-button'))[1] - side - 24) <= 1, `${width}: Settings ends with the panel`);
+    const [l, r] = await at('.shell .steps');
+    assert.ok(Math.abs(l - r) <= 1, `${width}: undo, redo and Save in the middle`);
     assert.ok(Math.abs((await at('.shell aside'))[1] - side - 24) <= 1, `${width}: and the panel there`);
     assert.ok(Math.abs((await at('.shell header .ring'))[0] - side - 24) <= 1, `${width}: Back starts with the meme`);
     await flat(width);

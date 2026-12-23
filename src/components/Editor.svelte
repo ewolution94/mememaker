@@ -185,9 +185,9 @@
     <div class="steps">
       <button type="button" class="ring small" aria-label={t('edit.undo')} title={t('edit.undo')} disabled={!ed.past.length} onclick={() => ed.undo()}><Undo size={21} strokeWidth={2.4} aria-hidden="true" /></button>
       <button type="button" class="ring small" aria-label={t('edit.redo')} title={t('edit.redo')} disabled={!ed.future.length} onclick={() => ed.redo()}><Redo size={21} strokeWidth={2.4} aria-hidden="true" /></button>
+      <button type="button" class="pill small done" onclick={() => (saving = true)}>{t('edit.save')}</button>
     </div>
     <ewo-settings-button class="round" onclick={onsettings}></ewo-settings-button>
-    <button type="button" class="pill small done" onclick={() => (saving = true)}>{t('edit.save')}</button>
   </header>
 
   <main><Stage /><Burst /></main>
@@ -209,8 +209,13 @@
 <style>
   :global(html.editing) { overflow: hidden; overscroll-behavior: none; }
   .shell { position: fixed; left: 0; right: 0; display: grid; background: var(--pattern), var(--g); grid-template: 'bar' auto 'stage' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); transition: background-color 0.45s; }
-  header { grid-area: bar; display: flex; align-items: center; gap: 8px; padding: 10px var(--gutter); }
-  .steps { display: flex; gap: 6px; margin-right: auto; }
+  /* The way back on the left, the settings on the right as in every app, and in the middle what's done to the meme. */
+  header { grid-area: bar; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px var(--gutter); }
+  header > :last-child { justify-self: end; }
+  .steps { display: flex; gap: 8px; }
+  /* Small phones: "Speichern" has to fit between two times two round buttons. */
+  @media (max-width: 385px) { header, .steps { gap: 6px; } .done { padding: 0 0.7rem; font-size: calc(0.84rem * var(--size)); } }
+  @media (max-width: 345px) { header, .steps { gap: 4px; } .steps .ring { width: 40px; } .done { padding: 0 0.5rem; font-size: calc(0.76rem * var(--size)); } }
   .ring:disabled { opacity: 0.38; pointer-events: none; }
   main { grid-area: stage; position: relative; min-height: 0; padding: 14px 26px 24px; overflow: clip; }
   aside { grid-area: panel; display: flex; flex-direction: column-reverse; min-height: 0; max-height: 58vh; border-radius: min(28px, var(--r) * 1.4) min(28px, var(--r) * 1.4) 0 0; box-shadow: var(--bevel); }

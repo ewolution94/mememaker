@@ -137,9 +137,16 @@
   </main>
 
   <div class="dock">
-    <div class="piles">
-      <a class="all" href="/all" onclick={(e) => open(e, '/all')}><Search size={19} strokeWidth={2.6} aria-hidden="true" />{t('home.all', { n: TEMPLATES.length })}</a>
-      {#if mine.length}<button type="button" class="yours" aria-pressed={deck.pile === 'mine'} onclick={() => turnTo(deck.pile === 'mine' ? 'templates' : 'mine')}>{t('home.yours')}<b>{mine.length}</b></button>{/if}
+    <div class="piles" class:two={mine.length > 0}>
+      <a class="all" href="/all" title={t('home.all', { n: TEMPLATES.length })} aria-label={t('home.all', { n: TEMPLATES.length })} onclick={(e) => open(e, '/all')}><Search size={19} strokeWidth={2.6} aria-hidden="true" /><span>{t('home.all', { n: TEMPLATES.length })}</span></a>
+      <!-- Both piles by name, so the way back is always in sight. Not Folio's segmented control: that one
+           takes the arrow keys, which turn the deck here. -->
+      {#if mine.length}
+        <div class="which" role="group" aria-label={t('home.piles')}>
+          <button type="button" aria-pressed={deck.pile === 'templates'} onclick={() => turnTo('templates')}>{t('home.templates')}</button>
+          <button type="button" class="yours" aria-pressed={deck.pile === 'mine'} onclick={() => turnTo('mine')}>{t('home.yours')}<b>{mine.length}</b></button>
+        </div>
+      {/if}
     </div>
     <!-- The same cards again, for a thumb or a mouse; the keyboard has the arrows and /all. -->
     <div class="strip" bind:this={strip} aria-hidden="true">
@@ -151,7 +158,7 @@
 </div>
 
 <style>
-  .home { --side: max(var(--gutter), (100% - var(--deck-w)) / 2); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; overflow: hidden; }
+  .home { --side: max(var(--gutter), (100% - var(--deck-w)) / 2); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100dvh; overflow: hidden; }
   header { display: flex; align-items: center; gap: 8px; padding: 10px var(--side); }
   h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: calc(1.16rem * var(--size)); }
   h1 :global(.mark) { width: 40px; height: 40px; }
@@ -161,7 +168,7 @@
   .own input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 0; opacity: 0; cursor: pointer; }
   .word { display: none; }
 
-  main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  main { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; }
   .who { display: grid; place-content: center; min-height: 2.35em; padding: 12px 18px 0; text-align: center; font-size: calc(clamp(1.45rem, 7vw, 2.4rem) * var(--size)); }
   .who span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: balance; overflow-wrap: anywhere; }
   .go { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 16px 18px; }
@@ -171,16 +178,22 @@
 
   .dock { display: grid; gap: 12px; min-width: 0; padding: 14px var(--side) calc(14px + env(safe-area-inset-bottom)); border-radius: min(26px, var(--r) * 1.3) min(26px, var(--r) * 1.3) 0 0; box-shadow: var(--bevel); }
   .piles { display: flex; gap: 8px; }
-  .all, .yours { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-p); background: var(--dock-2); font: 400 calc(0.9rem * var(--size)) / 1 var(--display); text-transform: var(--case); white-space: nowrap; }
-  .all { flex: 1; }
-  .yours b { font: inherit; opacity: 0.75; }
-  .yours[aria-pressed='true'] { background: var(--c); color: var(--on-c); }
-  .yours[aria-pressed='true'] b { opacity: 1; }
+  .all, .which button { display: flex; align-items: center; justify-content: center; gap: 9px; height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-p); background: var(--dock-2); font: 400 calc(0.9rem * var(--size)) / 1 var(--display); text-transform: var(--case); white-space: nowrap; }
+  .all { flex: 1; justify-content: flex-start; }
+  .which { flex: 1; display: flex; min-width: 0; border-radius: var(--r-p); background: var(--dock-2); }
+  .which button { flex: 1 1 auto; padding: 0 12px; background: none; color: var(--dock-ink-2); cursor: pointer; transition: background-color 0.2s; }
+  .which [aria-pressed='true'] { background: var(--c); color: var(--on-c); }
+  .yours b { font: inherit; }
   .strip { display: flex; gap: 8px; min-width: 0; margin-inline: calc(-1 * var(--gutter)); padding: 3px var(--gutter); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; position: relative; }
   .strip button { flex: none; width: 54px; height: 54px; padding: 0; overflow: hidden; border: 3px solid transparent; border-radius: min(12px, var(--r)); background: var(--dock-2); transition: transform 0.2s; }
   .strip .on { border-color: var(--c); transform: scale(1.05); }
   .strip img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: min(8px, var(--r)); }
 
+  /* With two piles to name, a phone has room for the search's glass only. */
+  @media (max-width: 899.98px) {
+    .two .all { flex: none; justify-content: center; width: 44px; padding: 0; }
+    .two .all span { display: none; }
+  }
   @media (min-width: 900px) {
     header { gap: 10px; padding-block: 16px 8px; }
     h1 { gap: 11px; font-size: calc(1.55rem * var(--size)); }
@@ -193,7 +206,9 @@
     .dock { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
     .strip { margin: 0; padding: 4px 3px; }
     .strip button { width: 66px; height: 66px; }
-    .all, .yours { height: 50px; padding: 0 20px; }
+    .all, .which { flex: none; }
+    .all, .which button { height: 50px; padding: 0 20px; }
+    @media (hover: hover) and (pointer: fine) { .which button:hover { color: var(--dock-ink); } .which [aria-pressed='true']:hover { color: var(--on-c); } }
   }
   @media (max-height: 640px) and (min-width: 900px) { .who { font-size: calc(2rem * var(--size)); padding-top: 12px; } }
   /* A phone on its side: the deck on the left, everything else beside it. */
@@ -204,9 +219,18 @@
     main > :global(.deck) { grid-area: deck; }
     .below { grid-area: below; align-self: center; }
     .who { min-height: 0; padding-top: 0; font-size: calc(1.5rem * var(--size)); }
-    .go { padding-block: 8px; }
+    .go { gap: 8px; padding: 8px 12px 8px 0; }
+    .go .pill { min-height: 54px; padding: 0 1.1rem; font-size: calc(1rem * var(--size)); }
+    .go .ring { width: 54px; height: 54px; }
     .dock { grid-area: dock; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-radius: min(20px, var(--r)) 0 0 0; }
     .strip { display: none; }
   }
-  @media (max-width: 359.98px) { h1 { font-size: 0; } }
+  @media (max-width: 379.98px) {
+    header { gap: 6px; }
+    h1 { gap: 6px; font-size: calc(0.98rem * var(--size)); }
+    .go { gap: 8px; }
+    .go .pill { padding: 0 1.2rem; font-size: calc(1rem * var(--size)); }
+    .go .ring { width: 54px; height: 54px; }
+  }
+  @media (max-width: 351.98px) { h1 { font-size: 0; } }
 </style>
