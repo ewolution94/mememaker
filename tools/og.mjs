@@ -15,18 +15,20 @@ try {
   await page.goto(base);
   await page.evaluate(async () => {
     const pic = (id, style) => `<img src="/stickers/${id}.svg" style="position:absolute;${style}">`;
-    const say = (text, side) => `<div style="position:absolute;left:0;right:0;${side}:12px;text-align:center;font:400 42px/1.08 Anton;text-transform:uppercase;color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill">${text}</div>`;
-    const card = (ground, place, inside) => `<div style="position:absolute;width:330px;height:330px;overflow:hidden;border-radius:16px;background:${ground};box-shadow:0 24px 50px -18px rgb(60 0 25 / .65);${place}">${inside}</div>`;
-    document.body.innerHTML = `<div style="position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#ec3f7d,#a5144b);color:#fff">
-      <div style="position:absolute;left:72px;top:0;bottom:0;width:470px;display:grid;align-content:center;gap:22px">
-        <img src="/icon.svg" width="104" height="104" style="border-radius:24px;box-shadow:0 10px 30px rgb(60 0 25 / .45)">
-        <div style="font:400 108px/1 Anton;text-transform:uppercase">Mememaker</div>
-        <div style="font:500 34px/1.35 Geist,sans-serif;max-width:440px">A meme maker that runs on your device.</div>
+    const say = (text, side) => `<div style="position:absolute;left:0;right:0;${side}:14px;text-align:center;font:400 44px/1.08 Anton;text-transform:uppercase;color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill">${text}</div>`;
+    const card = (ground, place, inside) => `<div style="position:absolute;top:142px;width:346px;height:346px;overflow:hidden;border:6px solid #141414;border-radius:30px;background:${ground};${place}">${inside}</div>`;
+    document.body.innerHTML = `<div style="position:fixed;inset:0;overflow:hidden;background:#ff6b3d;color:#141414">
+      <div style="position:absolute;left:64px;top:0;bottom:0;width:560px;display:grid;align-content:center;justify-items:start;gap:20px">
+        <img src="/cat.svg" width="196" height="196" style="margin-left:-22px">
+        <div style="font:400 68px/1 'Bowlby One'">Mememaker</div>
+        <div style="font:600 33px/1.3 'Archivo',sans-serif;max-width:440px">A meme maker that runs on your device.</div>
       </div>
-      ${card('#8fd0f5', 'left:560px;top:16px;transform:rotate(-5deg)', pic('goose-head', 'left:65px;top:68px;width:200px') + pic('shades', 'left:78px;top:118px;width:176px') + say('Made a meme', 'top') + say('told nobody', 'bottom'))}
-      ${card('#ffc83d', 'left:896px;top:48px;transform:rotate(4deg)', pic('cat-head', 'left:62px;top:88px;width:206px') + pic('crown', 'left:104px;top:36px;width:126px') + say('just one more', 'bottom'))}
-      ${card('#a9e3d2', 'left:580px;top:374px;transform:rotate(3deg)', pic('capy-head', 'left:65px;top:76px;width:200px') + pic('sweat', 'left:262px;top:96px;width:36px') + say('It’s 2 am', 'top'))}
+      ${card('#3ddc97', 'left:826px;transform:rotate(11deg)', pic('capy-head', 'left:80px;top:80px;width:200px'))}
+      ${card('#ffc81f', 'left:676px;transform:rotate(-10deg)', pic('cat-head', 'left:80px;top:80px;width:200px'))}
+      ${card('#5cc3ff', 'left:752px;transform:rotate(2deg)', pic('goose-head', 'left:66px;top:68px;width:202px') + pic('shades', 'left:78px;top:116px;width:178px') + say('Made a meme', 'top') + say('told nobody', 'bottom'))}
     </div>`;
+    await document.fonts.load("400 40px 'Bowlby One'");
+    await document.fonts.load("600 40px 'Archivo'");
     await document.fonts.load('400 40px Anton');
     await Promise.all([...document.images].map((i) => i.decode()));
   });

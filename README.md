@@ -24,7 +24,10 @@ docs (`src/lib/editor.svelte.ts`).
 
 **The deck** (`src/components/Deck.svelte`): the home is one card on top of the pile, dealt from the templates
 or from the memes kept here; only the cards near the top are on the page. `/all` shows and searches every
-template. The page wears the top card's colour.
+template. The page wears the top card's colour, and so does the tile behind the cat in the header
+(`Mark.svelte`, `public/cat.svg`); on a home screen and in the tab the tile is cream. Below 900 px the deck is a
+pile: a swipe to either side throws the card off, and the button brings back what was on top before. From 900 px
+it's a row with neighbours, and a swipe or an arrow key goes that way.
 
 **Five themes** (`src/looks.css`, `src/lib/looks.ts`): Candy, Stickers, Marshmallow, Newspaper and Old computer,
 each light and dark, picked in the settings and applied by `public/boot.js` before first paint. A theme is a set

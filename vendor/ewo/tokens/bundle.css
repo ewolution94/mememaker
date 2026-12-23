@@ -278,8 +278,8 @@
   /* Grundriss: the red correction pencil on an architect's plan, with the biro blue beside it */
   --ewo-project-taeterle:   light-dark(#ad3320, #ef8873);
   --ewo-project-taeterle-2: light-dark(#2f5d7c, #8fb6cf);
-  /* Mememaker: bubblegum pink, the punch line on a printed cartoon, with its mustard beside it */
-  --ewo-project-mememaker:   light-dark(#c81e5b, #ff7ba9);
+  /* Mememaker: the orange its deck opens on, with the cat's yellow beside it */
+  --ewo-project-mememaker:   light-dark(#b93c0f, #ff8a5f);
   --ewo-project-mememaker-2: light-dark(#8a6200, #ffc83d);
 }
 

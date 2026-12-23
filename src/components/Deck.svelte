@@ -1,7 +1,7 @@
 <!--
-  The deck: one card on top, the next two peeking out behind it; from 900 px its neighbours stand on either
-  side. Swipe, flick, use the arrow keys or a trackpad; a tap on the top card opens it, on a neighbour brings
-  it forward. Only the cards near the top are on the page, so two hundred of them cost nothing.
+  The deck: one card on top, the next two peeking out behind it. On a phone it's a pile: a swipe to either side
+  throws the top card off that way, and the next one is there. From 900 px it's a row, the neighbours on either
+  side, and a swipe goes the way it's pulled. A tap on the top card opens it, on another brings it forward. Only the cards near the top are on the page, so two hundred of them cost nothing.
 -->
 <script lang="ts" module>
   import type { Slot } from '../../shared/templates.mjs';
@@ -12,19 +12,36 @@
   import { t } from '../lib/i18n.svelte.ts';
   import { open } from '../lib/start.svelte.ts';
 
-  let { cards, at = $bindable(0) }: { cards: Card[]; at: number } = $props();
+  import { isWide } from '../lib/wide.svelte.ts';
+
+  let { cards, at, onturn }: { cards: Card[]; at: number; onturn: (i: number) => void } = $props();
   const NEAR = 3;
 
-  /** How far a card is from the top one, the short way round: the deck has no end. */
+  /** How far a card is from the top one: the deck has no end. */
   const away = (i: number) => {
     const n = cards.length;
+    if (!isWide()) {
+      // The pile: everything lies under the top card, but the one just thrown off waits beside it. Of two,
+      // the other one is always underneath.
+      const under = (i - at + n) % n;
+      return n > 2 && under === n - 1 ? -1 : under;
+    }
     let o = i - at;
     if (o > n / 2) o -= n;
     if (o < -n / 2) o += n;
     return o;
   };
   const shown = $derived(cards.map((card, i) => ({ card, o: away(i) })).filter(({ o }) => Math.abs(o) <= NEAR));
-  const by = (d: number) => (at = (at + d + cards.length) % cards.length);
+  const by = (d: number) => onturn((at + d + cards.length) % cards.length);
+
+  /** The side each card was thrown to, which is where it comes back from. */
+  const sides: Record<string, number> = $state({});
+  /** A pull to the left (-1) or right (1), carried through. */
+  function off(way: number) {
+    if (isWide()) return by(-way);
+    sides[cards[at].key] = way;
+    by(1);
+  }
 
   // ---- the finger --------------------------------------------------------------
   let pull = $state<number | null>(null);
@@ -53,7 +70,7 @@
     pointer = -1;
     const dx = pull ?? 0;
     pull = null;
-    if (e.type === 'pointerup' && cards.length > 1 && (Math.abs(dx) > 70 || (Math.abs(dx) > 24 && e.timeStamp - began < 250))) by(dx < 0 ? 1 : -1);
+    if (e.type === 'pointerup' && cards.length > 1 && (Math.abs(dx) > 70 || (Math.abs(dx) > 24 && e.timeStamp - began < 250))) off(Math.sign(dx));
   }
   function tap(e: MouseEvent, card: Card, o: number) {
     if (dragged) e.preventDefault();
@@ -76,7 +93,7 @@
       sum += e.deltaX;
       if (spent || Math.abs(sum) < 60 || cards.length < 2) return;
       spent = true;
-      by(sum > 0 ? 1 : -1);
+      off(-Math.sign(sum));
     };
     table.addEventListener('wheel', wheel, { passive: false });
     return () => table.removeEventListener('wheel', wheel);
@@ -91,6 +108,7 @@
       href={card.href}
       data-o={o}
       style:--ar={card.h / card.w}
+      style:--side={sides[card.key] ?? null}
       style:--x={o === 0 && pull !== null ? `${pull}px` : null}
       style:--t={o === 0 && pull !== null ? `${pull / 22}deg` : null}
       aria-label={card.label}
@@ -120,7 +138,8 @@
     transition: transform 0.5s cubic-bezier(0.25, 1.35, 0.45, 1), opacity 0.3s, width 0.4s, border-color 0.45s; animation: deal 0.45s cubic-bezier(0.25, 1.35, 0.45, 1);
   }
   @keyframes deal { from { translate: 0 30cqh; rotate: 9deg; } }
-  .pulling [data-o='0'] { transition: none; }
+  /* In the hand it stays solid: the pressed look of a link would let the next card shine through. */
+  .pulling [data-o='0'] { transition: none; opacity: 1 !important; }
   .cd:focus-visible { outline: 4px solid var(--ink); outline-offset: 5px; }
   .pic { position: relative; display: block; overflow: hidden; border-radius: max(0px, calc(var(--r) - var(--bw))); container-type: inline-size; aspect-ratio: 1 / var(--ar); background: color-mix(in srgb, var(--c) 24%, #fff); }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -135,8 +154,11 @@
   [data-o='1'] { --x: 3.4cqw; --y: 1cqh; --t: 5deg; --s: 0.95; --z: 4; }
   [data-o='2'] { --x: -3cqw; --y: 1.6cqh; --t: -6deg; --s: 0.92; --z: 3; }
   [data-o='3'] { --s: 0.8; --z: 2; opacity: 0; }
-  [data-o='-1'] { --x: -125cqw; --t: -24deg; --z: 6; }
-  :is([data-o='-2'], [data-o='-3']) { --x: -125cqw; opacity: 0; }
+  /* Thrown off, to the side it was pulled. On its side the phone has the buttons there, so it fades on the way. */
+  [data-o='-1'] { --x: calc(var(--side, -1) * 125cqw); --t: calc(var(--side, -1) * 24deg); --z: 6; }
+  @media (max-width: 899.98px) {
+    [data-o='-1'] { opacity: 0; pointer-events: none; transition: transform 0.55s cubic-bezier(0.3, 0.55, 0.6, 1), opacity 0.22s 0.2s; }
+  }
 
   @media (min-width: 900px) {
     .cd { width: min(44cqw, calc((95cqh - var(--bar, 0px)) / var(--ar))); }

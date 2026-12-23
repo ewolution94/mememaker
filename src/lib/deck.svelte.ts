@@ -10,13 +10,34 @@ class Deck {
   /** What was typed on the page with all of them. */
   query = $state('');
   #bag: number[] = [];
+  /** The cards that were on top before this one, the latest last. */
+  #past: number[] = [];
+
+  /** Puts the nth card on top; back() finds the way to the one it covers. */
+  go(i: number) {
+    if (i === this.at) return;
+    this.#past.push(this.at);
+    if (this.#past.length > 500) this.#past.shift();
+    this.at = i;
+  }
+
+  /** The card that was on top before, however it was left; at the start, the one before it in the pile. */
+  back(count: number) {
+    this.at = this.#past.pop() ?? (this.at - 1 + count) % count;
+  }
+
+  /** Another pile, or one with a card less: what was on top before no longer counts. */
+  forget() {
+    this.#past = [];
+  }
 
   /** Puts a template on top. */
   show(id: string) {
     const i = TEMPLATES.findIndex((x) => x.id === id);
     if (i < 0) return;
+    if (this.pile !== 'templates') this.forget();
     this.pile = 'templates';
-    this.at = i;
+    this.go(i);
   }
 
   /** A card nobody expects. Every one comes up once before any comes back. */
@@ -31,7 +52,7 @@ class Deck {
     }
     const next = this.#bag.pop()!;
     if (next === this.at) this.surprise(count);
-    else this.at = next;
+    else this.go(next);
   }
 }
 

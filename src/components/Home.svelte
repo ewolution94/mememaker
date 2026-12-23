@@ -27,6 +27,7 @@
   async function refresh() {
     const drafts = await listDrafts();
     for (const m of mine) if (m.src) URL.revokeObjectURL(m.src);
+    if (drafts.length !== mine.length && deck.pile === 'mine') deck.forget();
     mine = drafts.map((draft) => ({ draft, src: draft.thumb ? URL.createObjectURL(draft.thumb) : null }));
     if (!mine.length && deck.pile === 'mine') turnTo('templates');
     if (deck.pile === 'mine') deck.at = Math.min(deck.at, mine.length - 1);
@@ -57,12 +58,13 @@
   function turnTo(pile: typeof deck.pile) {
     if (pile === deck.pile) return;
     const was = deck.at;
+    deck.forget();
     deck.pile = pile;
     deck.at = remembered;
     remembered = was;
     if (deck.at >= (pile === 'mine' ? mine.length : TEMPLATES.length)) deck.at = 0;
   }
-  const by = (d: number) => (deck.at = (deck.at + d + cards.length) % cards.length);
+  const by = (d: number) => deck.go((deck.at + d + cards.length) % cards.length);
 
   let rolling = $state(0);
   function surprise() {
@@ -119,11 +121,11 @@
   </header>
 
   <main>
-    <Deck {cards} bind:at={deck.at} />
+    <Deck {cards} at={deck.at} onturn={(i) => deck.go(i)} />
     <div class="below">
       <h2 class="who" aria-live="polite"><span>{top?.name ?? ''}</span></h2>
       <div class="go">
-        <button type="button" class="ring" title={t('home.last')} aria-label={t('home.last')} onclick={() => by(-1)}><Back size={26} strokeWidth={2.4} aria-hidden="true" /></button>
+        <button type="button" class="ring" title={t('home.last')} aria-label={t('home.last')} onclick={() => deck.back(cards.length)}><Back size={26} strokeWidth={2.4} aria-hidden="true" /></button>
         {#if top}<a class="pill" href={top.href} onclick={(e) => open(e, top.href)}>{deck.pile === 'mine' ? t('home.goOn') : t('home.write')}</a>{/if}
         {#if deck.pile === 'mine'}
           <button type="button" class="ring" title={t('home.delete')} aria-label={t('home.delete')} onclick={remove}><Trash size={25} strokeWidth={2.4} aria-hidden="true" /></button>
@@ -142,7 +144,7 @@
     <!-- The same cards again, for a thumb or a mouse; the keyboard has the arrows and /all. -->
     <div class="strip" bind:this={strip} aria-hidden="true">
       {#each cards as card, i (card.key)}
-        <button type="button" tabindex="-1" class:on={i === deck.at} onclick={() => (deck.at = i)}>{#if card.src}<img src={card.src} crossorigin={card.src.startsWith('http') ? 'anonymous' : null} loading="lazy" decoding="async" alt="" />{/if}</button>
+        <button type="button" tabindex="-1" class:on={i === deck.at} onclick={() => deck.go(i)}>{#if card.src}<img src={card.src} crossorigin={card.src.startsWith('http') ? 'anonymous' : null} loading="lazy" decoding="async" alt="" />{/if}</button>
       {/each}
     </div>
   </div>

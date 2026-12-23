@@ -128,7 +128,66 @@ test('the deck: the round buttons, the arrow keys and the strip turn it, and it 
   assert.ok(await page.locator('.cd').count() <= 7);
 });
 
-test('a swipe turns the deck, a short pull lets go, a tap opens the card', DESK, async (page) => {
+test('on a phone the deck is a pile: a swipe to either side throws the card off, the button brings it back', PHONE, async (page) => {
+  await page.goto(base);
+  await top(page).waitFor();
+  await page.waitForTimeout(500);
+  const at = await middle(top(page));
+  const name = (n) => page.waitForFunction((x) => document.querySelector('.who').textContent === x, n);
+  const thrown = () => page.locator('.cd[data-o="-1"]').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
+  await drag(page, at, [at[0] - 150, at[1]]);
+  await name('Two Buttons');
+  await page.waitForTimeout(700);
+  assert.ok(await thrown() < -300, 'off to the left');
+  await drag(page, at, [at[0] + 150, at[1]]);
+  await name('Distracted Boyfriend');
+  await page.waitForTimeout(700);
+  assert.ok(await thrown() > 300, 'off to the right');
+  await noSideways(page);
+  // The last one back, then the one before that.
+  await button(page, 'The one before').click();
+  await name('Two Buttons');
+  await button(page, 'The one before').click();
+  await name('Drake Hotline Bling');
+  // Also after a jump: what was on top last, not its neighbour.
+  await page.locator('.strip button').nth(5).click();
+  await button(page, 'Surprise me').click();
+  await button(page, 'The one before').click();
+  await button(page, 'The one before').click();
+  await name('Drake Hotline Bling');
+});
+
+test('two memes of your own are a pile too: each swipe slips one under the other', PHONE, async (page) => {
+  for (const words of ['One', 'Two']) {
+    await page.goto(`${base}/t/drake-hotline-bling`);
+    await field(page, 0).fill(words);
+    await until(page, (all) => all.some((d) => d.doc.layers[0].text === words), words);
+  }
+  await page.goto(base);
+  await button(page, 'Yours 2').click();
+  await page.waitForTimeout(600);
+  const at = await middle(top(page));
+  for (const [way, words] of [[150, 'One'], [150, 'Two'], [-150, 'One'], [-150, 'Two']]) {
+    assert.equal(await page.locator('.cd').count(), 2);
+    assert.equal(await page.locator('.cd[data-o="1"]').count(), 1);
+    await drag(page, at, [at[0] + way, at[1]]);
+    await page.waitForFunction((x) => document.querySelector('.who').textContent === x, words);
+    await page.waitForTimeout(500);
+  }
+});
+
+test('the cat beside the name stands on the colour of the card', PHONE, async (page) => {
+  await page.goto(base);
+  const tile = () => page.locator('h1 .mark').evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.waitForTimeout(600);
+  assert.equal(await tile(), 'rgb(255, 107, 61)');
+  assert.ok(await page.locator('h1 .mark img').evaluate((el) => el.naturalWidth > 0));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(700);
+  assert.equal(await tile(), 'rgb(92, 195, 255)');
+});
+
+test('on a wide screen a swipe goes the way it is pulled, a short pull lets go, a tap opens the card', DESK, async (page) => {
   await page.goto(base);
   await top(page).waitFor();
   await page.waitForTimeout(500);
@@ -136,6 +195,11 @@ test('a swipe turns the deck, a short pull lets go, a tap opens the card', DESK,
   await drag(page, at, [at[0] - 160, at[1]]);
   await page.waitForFunction(() => document.querySelector('.who').textContent === 'Two Buttons');
   assert.equal(new URL(page.url()).pathname, '/');
+  await page.waitForTimeout(600);
+  await drag(page, at, [at[0] + 160, at[1]]);
+  await page.waitForFunction(() => document.querySelector('.who').textContent === 'Drake Hotline Bling');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(600);
   await page.mouse.move(...at);
   await page.mouse.down();
