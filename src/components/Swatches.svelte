@@ -5,14 +5,14 @@
   import { t } from '../lib/i18n.svelte.ts';
   import type { Key } from '../lib/strings.ts';
 
-  let { label, value, none = false, onpick }: { label: string; value: string | null; none?: boolean; onpick: (colour: string | null, live?: boolean) => void } = $props();
+  let { label, value, none = false, onpick }: { label: string; value: string | null | undefined; none?: boolean; onpick: (colour: string | null, live?: boolean) => void } = $props();
 
   const COLOURS: [string, Key][] = [
     ['#ffffff', 'colour.white'], ['#000000', 'colour.black'], ['#ff4d8d', 'colour.pink'], ['#e8321f', 'colour.red'],
     ['#ffd21f', 'colour.yellow'], ['#2fa84f', 'colour.green'], ['#2b6fe0', 'colour.blue'],
   ];
   let open = $state(false);
-  const own = $derived(value !== null && !COLOURS.some(([c]) => c === value));
+  const own = $derived(!!value && !COLOURS.some(([c]) => c === value));
 </script>
 
 <div class="row" role="group" aria-label={label}>

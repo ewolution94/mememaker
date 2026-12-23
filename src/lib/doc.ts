@@ -20,6 +20,8 @@ export interface TextStyle {
   outline: string | null;
   /** A plate behind the text, or null for none. */
   plate: string | null;
+  /** The plate fills the box, to hide what the picture says there. Otherwise it goes round the words. */
+  cover?: boolean;
   caps: boolean;
   align: Align;
   /** The largest the letters get; the text shrinks below it to fit its box. */
@@ -40,7 +42,7 @@ export interface Doc {
   /** What lies underneath: a template's id, a picture of the user's own (an id in the store), or nothing. */
   source: { template: string } | { image: string } | { blank: true };
   h: number;
-  /** The picture's own width in pixels, for the export's size (our own templates are drawings: any size). */
+  /** The picture's own width in pixels, for the export's size (a blank one: any size). */
   px: number;
   space: Space;
   layers: Layer[];
@@ -59,7 +61,7 @@ const STYLES: Record<SlotKind, TextStyle> = {
   label: { font: 'caption', colour: PAPER, outline: INK, plate: null, caps: false, align: 'center', max: 54 },
   note: { font: 'hand', colour: '#1d1815', outline: null, plate: null, caps: false, align: 'center', max: 72 },
   sign: { font: 'caption', colour: PAPER, outline: null, plate: null, caps: false, align: 'center', max: 56 },
-  patch: { font: 'caption', colour: INK, outline: null, plate: PAPER, caps: false, align: 'center', max: 64 },
+  patch: { font: 'caption', colour: INK, outline: null, plate: PAPER, cover: true, caps: false, align: 'center', max: 64 },
 };
 export const styleFor = (kind: SlotKind): TextStyle => ({ ...STYLES[kind] });
 
@@ -71,7 +73,7 @@ const NO_SPACE: Space = { top: 0, bottom: 0, colour: PAPER };
 
 export function fromTemplate(t: Template, texts: string[] = []): Doc {
   return {
-    id: newId(), v: 1, source: { template: t.id }, h: t.h, px: t.px ?? 1600, space: { ...NO_SPACE }, updated: 0,
+    id: newId(), v: 1, source: { template: t.id }, h: t.h, px: t.px, space: { ...NO_SPACE }, updated: 0,
     layers: t.slots.map(({ kind, ...box }, i) => textLayer(kind, box, texts[i] ?? '')),
   };
 }
@@ -128,14 +130,18 @@ export function layerAt(doc: Doc, px: number, py: number, slack = 0): BoxLayer |
 
 export const MIN_BOX = 40;
 
-/** Drags the bottom right corner to a point; the top left one stays where it is, turned or not. */
-export function resizeTo(l: BoxLayer, px: number, py: number): { x: number; y: number; w: number; h: number } {
+/**
+ * Drags one corner to a point; the opposite one stays where it is, turned or not. `sx` and `sy` say which:
+ * 1, 1 is the bottom right. A text's letters may grow with its box, but a box pulled wide only rewraps them.
+ */
+export function resizeTo(l: BoxLayer, px: number, py: number, sx: 1 | -1 = 1, sy: 1 | -1 = 1): Partial<BoxLayer> {
   const a = (l.turn * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
   const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
   // the fixed corner on the canvas
-  const fx = cx + (-l.w / 2) * cos - (-l.h / 2) * sin, fy = cy + (-l.w / 2) * sin + (-l.h / 2) * cos;
+  const ox = (-sx * l.w) / 2, oy = (-sy * l.h) / 2;
+  const fx = cx + ox * cos - oy * sin, fy = cy + ox * sin + oy * cos;
   const dx = px - fx, dy = py - fy;
-  let w = Math.max(MIN_BOX, dx * cos + dy * sin), h = Math.max(MIN_BOX, -dx * sin + dy * cos);
+  let w = Math.max(MIN_BOX, sx * (dx * cos + dy * sin)), h = Math.max(MIN_BOX, sy * (-dx * sin + dy * cos));
   if (l.kind === 'pic') {
     // A picture keeps its shape: the drag's length along its own diagonal.
     const ratio = l.w / l.h;
@@ -143,8 +149,19 @@ export function resizeTo(l: BoxLayer, px: number, py: number): { x: number; y: n
     w = l.w * k;
     h = w / ratio;
   }
-  const nx = fx + (w / 2) * cos - (h / 2) * sin, ny = fy + (w / 2) * sin + (h / 2) * cos;
-  return { x: nx - w / 2, y: ny - h / 2, w, h };
+  const mx = (sx * w) / 2, my = (sy * h) / 2;
+  const nx = fx + mx * cos - my * sin, ny = fy + mx * sin + my * cos;
+  const box = { x: nx - w / 2, y: ny - h / 2, w, h };
+  const grown = Math.min(w / l.w, h / l.h);
+  return l.kind === 'text' && grown > 1 ? { ...box, style: { ...l.style, max: l.style.max * grown } } : box;
+}
+
+/** A text at a chosen letter size: its box grows around its middle to hold `need`, and stays on the canvas. */
+export function sized(doc: Doc, l: TextLayer, max: number, need: { w: number; h: number }): Partial<TextLayer> {
+  const w = Math.max(l.w, Math.min(need.w, W)), h = Math.max(l.h, need.h), f = frame(doc);
+  const within = (v: number, size: number, from: number, room: number) => (size >= room ? from + (room - size) / 2 : Math.min(Math.max(v, from), from + room - size));
+  const x = w > l.w ? within(l.x - (w - l.w) / 2, w, f.x, f.w) : l.x, y = h > l.h ? within(l.y - (h - l.h) / 2, h, f.y, f.h) : l.y;
+  return { x, y, w, h, style: { ...l.style, max } };
 }
 
 /** Resized around its centre (the pinch). A text's letters follow its box, so their cap grows too. */

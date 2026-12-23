@@ -4,9 +4,7 @@
   one at a time. In the drawing tool the pointer draws.
 -->
 <script lang="ts">
-  import Maximize from '@lucide/svelte/icons/move-diagonal-2';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import X from '@lucide/svelte/icons/x';
   import { frame, isText, layerAt, resizeTo, snapMove, snapTurn, type BoxLayer, type TextLayer } from '../lib/doc.ts';
   import { draw, loadFonts } from '../lib/draw.ts';
   import { ed } from '../lib/editor.svelte.ts';
@@ -111,7 +109,12 @@
     if (hit) drag = { layer: hit, x, y };
   }
 
+  /** What a mouse would pick up here. */
+  let hover = $state.raw<BoxLayer | null>(null);
+  const hovered = $derived(hover && hover.id !== ed.selected && ed.tool !== 'draw' ? ed.doc.layers.find((l): l is BoxLayer => l.id === hover!.id && l.kind !== 'ink') : undefined);
+
   function move(e: PointerEvent) {
+    if (!down.size && e.pointerType === 'mouse') hover = layerAt(ed.doc, ...at(e), 4 / k) ?? null;
     if (!down.has(e.pointerId)) return;
     if (inkId) {
       const list = e.getCoalescedEvents?.() ?? [];
@@ -149,8 +152,10 @@
   }
 
   // ---- the frame's corners ------------------------------------------------------
-  let corner: { kind: 'size' | 'turn'; layer: BoxLayer; dx: number; dy: number } | null = null;
-  function grab(e: PointerEvent, kind: 'size' | 'turn') {
+  type Side = 1 | -1;
+  const CORNERS: [Side, Side][] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  let corner: { kind: 'size' | 'turn'; sx: Side; sy: Side; layer: BoxLayer; dx: number; dy: number } | null = null;
+  function grab(e: PointerEvent, kind: 'size' | 'turn', sx: Side = 1, sy: Side = 1) {
     if (e.button || !ed.box) return;
     e.stopPropagation();
     e.preventDefault();
@@ -158,16 +163,16 @@
     gesture++;
     const l = ed.box;
     const [x, y] = at(e);
-    const a = (l.turn * Math.PI) / 180;
+    const a = (l.turn * Math.PI) / 180, ox = (sx * l.w) / 2, oy = (sy * l.h) / 2;
     // From the finger to the corner it holds, so nothing jumps at the first move.
-    const cx = l.x + l.w / 2 + (l.w / 2) * Math.cos(a) - (l.h / 2) * Math.sin(a), cy = l.y + l.h / 2 + (l.w / 2) * Math.sin(a) + (l.h / 2) * Math.cos(a);
-    corner = kind === 'size' ? { kind, layer: l, dx: cx - x, dy: cy - y } : { kind, layer: l, dx: (Math.atan2(y - l.y - l.h / 2, x - l.x - l.w / 2) * 180) / Math.PI, dy: 0 };
+    const cx = l.x + l.w / 2 + ox * Math.cos(a) - oy * Math.sin(a), cy = l.y + l.h / 2 + ox * Math.sin(a) + oy * Math.cos(a);
+    corner = kind === 'size' ? { kind, sx, sy, layer: l, dx: cx - x, dy: cy - y } : { kind, sx, sy, layer: l, dx: (Math.atan2(y - l.y - l.h / 2, x - l.x - l.w / 2) * 180) / Math.PI, dy: 0 };
   }
   function pull(e: PointerEvent) {
     if (!corner) return;
     e.stopPropagation();
     const [x, y] = at(e), l = corner.layer;
-    if (corner.kind === 'size') ed.patch(l.id, resizeTo(l, x + corner.dx, y + corner.dy), `g${gesture}`);
+    if (corner.kind === 'size') ed.patch(l.id, resizeTo(l, x + corner.dx, y + corner.dy, corner.sx, corner.sy), `g${gesture}`);
     else ed.patch(l.id, { turn: snapTurn(l.turn + (Math.atan2(y - l.y - l.h / 2, x - l.x - l.w / 2) * 180) / Math.PI - corner.dx) }, `g${gesture}`);
   }
   const drop = (e: PointerEvent) => {
@@ -190,6 +195,7 @@
   <div
     class="stage"
     class:drawing={ed.tool === 'draw'}
+    class:holding={!!hover && ed.tool !== 'draw'}
     bind:this={stage}
     style:width="{f.w * k}px"
     style:height="{f.h * k}px"
@@ -200,11 +206,13 @@
     onpointermove={move}
     onpointerup={lift}
     onpointercancel={lift}
+    onpointerleave={() => (hover = null)}
     onclick={click}
   >
     <canvas bind:this={canvas}></canvas>
     {#if guides.vertical}<i class="guide v"></i>{/if}
     {#if guides.horizontal}<i class="guide h"></i>{/if}
+    {#if hovered}<i class="hover" style:width="{hovered.w * k}px" style:height="{hovered.h * k}px" style:transform="translate({(hovered.x - f.x) * k}px, {(hovered.y - f.y) * k}px) rotate({hovered.turn}deg)"></i>{/if}
     {#if ed.box && ed.tool !== 'draw'}
       {@const l = ed.box}
       <div
@@ -213,9 +221,12 @@
         style:height="{l.h * k}px"
         style:transform="translate({(l.x - f.x) * k}px, {(l.y - f.y) * k}px) rotate({l.turn}deg)"
       >
-        <button type="button" class="grip out" aria-label={t('edit.remove')} title={t('edit.remove')} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); ed.remove(l.id); }}><X size={14} strokeWidth={2.6} aria-hidden="true" /></button>
-        <button type="button" class="grip turn" aria-label={t('edit.turn')} title={t('edit.turn')} onpointerdown={(e) => grab(e, 'turn')} onpointermove={pull} onpointerup={drop} onpointercancel={drop} onclick={(e) => e.stopPropagation()} onkeydown={(e) => step(e, 'turn')}><RotateCw size={14} strokeWidth={2.4} aria-hidden="true" /></button>
-        <button type="button" class="grip size" aria-label={t('edit.size')} title={t('edit.size')} onpointerdown={(e) => grab(e, 'size')} onpointermove={pull} onpointerup={drop} onpointercancel={drop} onclick={(e) => e.stopPropagation()} onkeydown={(e) => step(e, 'size')}><Maximize size={14} strokeWidth={2.4} aria-hidden="true" /></button>
+        {#each CORNERS as [sx, sy] (`${sx}${sy}`)}
+          {@const last = sx === 1 && sy === 1}
+          <!-- One of the four answers to the keyboard and screen readers; the others are the same thing again. -->
+          <button type="button" class="grip" class:slant={sx !== sy} style:left={sx < 0 ? '0' : '100%'} style:top={sy < 0 ? '0' : '100%'} style:translate="calc(-50% + {sx * 6}px) calc(-50% + {sy * 6}px)" tabindex={last ? 0 : -1} aria-hidden={!last} aria-label={t('edit.size')} onpointerdown={(e) => grab(e, 'size', sx, sy)} onpointermove={pull} onpointerup={drop} onpointercancel={drop} onclick={(e) => e.stopPropagation()} onkeydown={(e) => step(e, 'size')}></button>
+        {/each}
+        <button type="button" class="grip turn" class:under={(l.y - f.y) * k < 26} aria-label={t('edit.turn')} title={t('edit.turn')} onpointerdown={(e) => grab(e, 'turn')} onpointermove={pull} onpointerup={drop} onpointercancel={drop} onclick={(e) => e.stopPropagation()} onkeydown={(e) => step(e, 'turn')}><RotateCw size={14} strokeWidth={2.4} aria-hidden="true" /></button>
       </div>
     {/if}
   </div>
@@ -228,20 +239,24 @@
     box-shadow: 0 0 0 1px var(--ewo-line-strong), 0 18px 40px -26px var(--ewo-shadow-color); cursor: default;
   }
   .stage:focus-visible { outline-offset: 4px; }
+  .holding { cursor: move; }
   .drawing { cursor: crosshair; }
   canvas { display: block; width: 100%; height: 100%; }
   .frame { position: absolute; left: 0; top: 0; pointer-events: none; }
   /* Two lines, so the frame shows on any picture. */
-  .frame::before { content: ''; position: absolute; inset: 0; border: 2px solid #ff4d8d; outline: 1px solid rgb(255 255 255 / 0.9); }
+  .frame::before { content: ''; position: absolute; inset: -1px; border: 2px solid #ff4d8d; outline: 1px solid rgb(255 255 255 / 0.9); }
+  /* Small to look at, large to touch; the touch area leans outwards, so a small text can still be held. */
   .grip {
-    position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
-    background: none; color: #1d1815; pointer-events: auto; touch-action: none;
+    position: absolute; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+    background: none; color: #1d1815; pointer-events: auto; touch-action: none; cursor: nwse-resize;
   }
-  .grip::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #fff; border: 2px solid #ff4d8d; }
+  .grip.slant { cursor: nesw-resize; }
+  .grip::before { content: ''; position: absolute; left: calc(50% - 7px); top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #ff4d8d; }
   .grip :global(svg) { position: relative; }
-  .out { left: -22px; top: -22px; }
-  .turn { right: -22px; top: -22px; cursor: grab; }
-  .size { right: -22px; bottom: -22px; cursor: nwse-resize; }
+  .grip.turn { left: 50%; top: -28px; translate: -50% -50%; cursor: grab; }
+  .grip.turn.under { top: calc(100% + 28px); }
+  .turn::before { left: calc(50% - 13px); top: calc(50% - 13px); width: 26px; height: 26px; }
+  .hover { position: absolute; left: 0; top: 0; border: 1.5px solid #ff4d8d; opacity: 0.75; pointer-events: none; }
   .guide { position: absolute; background: #ff4d8d; pointer-events: none; }
   .v { left: 50%; top: 0; bottom: 0; width: 1px; }
   .h { top: 50%; left: 0; right: 0; height: 1px; }

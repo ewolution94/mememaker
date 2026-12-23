@@ -1,8 +1,8 @@
 /**
  * The offline shell, the same pattern as Cantina's (cantina/public/sw.js).
  *
- * Installed, Pointe opens like an app and works without a signal: the drawn templates, the stickers and
- * the lettering are all kept here, and the memes live on the device anyway.
+ * Installed, Pointe opens like an app and works without a signal: the stickers, the lettering and every
+ * template seen so far are kept here, and the memes live on the device anyway.
  *
  * The rules:
  *
@@ -12,8 +12,8 @@
  *    content hash, so a hit is always correct.
  *  - **Everything else of ours is network-first, cache as a fallback**: boot.js, the icons and
  *    the manifest keep their names across deploys.
- *  - **The drawings come with the first visit**: /art.json lists them (tools/art.mjs writes it).
- *  - **The original templates come from imgflip, cache first**: each one is kept once it has been seen, so
+ *  - **The stickers come with the first visit**: /art.json lists them (tools/art.mjs writes it).
+ *  - **The templates come from imgflip, cache first**: each one is kept once it has been seen, so
  *    a meme made on it opens offline too. An address there never changes its picture.
  *  - **Census's beacon and /healthz are never touched.**
  *
@@ -63,7 +63,7 @@ async function precacheShell() {
   );
 }
 
-/** Every template and sticker, so the whole gallery works offline after one visit. */
+/** Every sticker, so the tray works offline after one visit. */
 async function precacheArt() {
   const files = await (await fetch('/art.json', { cache: 'reload' })).json();
   const shell = await caches.open(SHELL);

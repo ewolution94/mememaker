@@ -1,7 +1,7 @@
 // The meme being made: the doc, what's selected, the tool in hand, and the way back through its changes.
 // A doc is never changed in place, so the history is a list of docs that share what didn't change.
 
-import { blank, isBox, isText, newId, scaled, texts, type BoxLayer, type Doc, type InkLayer, type Layer } from './doc.ts';
+import { blank, isBox, isText, newId, scaled, texts, type BoxLayer, type Doc, type InkLayer, type Layer, type TextLayer, type TextStyle } from './doc.ts';
 
 export type Tool = 'select' | 'draw' | 'space';
 
@@ -20,6 +20,8 @@ class Editor {
   layer = $derived(this.doc.layers.find((l) => l.id === this.selected));
   box = $derived(isBox(this.layer) ? this.layer : undefined);
   texts = $derived(texts(this.doc));
+  /** Whose look the panel shows and changes: the selected text's, or all of them when nothing is selected. */
+  looked = $derived<TextLayer[]>(isText(this.box) ? [this.box] : this.box ? [] : this.texts);
   hasInk = $derived(this.doc.layers.some((l) => l.kind === 'ink'));
 
   open(doc: Doc) {
@@ -47,6 +49,15 @@ class Editor {
 
   patch(id: string, part: Partial<Layer>, key = '') {
     this.set({ ...this.doc, layers: this.doc.layers.map((l) => (l.id === id ? ({ ...l, ...part } as Layer) : l)) }, key && `${key}:${id}`);
+  }
+
+  /** Changes the look of every text in `looked`. */
+  restyle(part: Partial<TextStyle>, key = '') {
+    this.each((l) => ({ style: { ...l.style, ...part } }), key);
+  }
+  each(change: (l: TextLayer) => Partial<TextLayer>, key = '') {
+    const ids = new Set(this.looked.map((l) => l.id));
+    this.set({ ...this.doc, layers: this.doc.layers.map((l) => (isText(l) && ids.has(l.id) ? { ...l, ...change(l) } : l)) }, key && `${key}:${this.selected ?? 'all'}`);
   }
 
   add(layer: Layer, select = true) {

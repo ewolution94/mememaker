@@ -12,7 +12,7 @@
   import Sticker from '@lucide/svelte/icons/sticker';
   import Type from '@lucide/svelte/icons/type';
   import Undo from '@lucide/svelte/icons/undo-2';
-  import { onMount } from 'svelte';
+  import { flushSync, onMount } from 'svelte';
   import Panel from './Panel.svelte';
   import Save from './Save.svelte';
   import Stage from './Stage.svelte';
@@ -143,7 +143,12 @@
     if (cmd && e.key.toLowerCase() === 'd' && ed.box) {
       e.preventDefault();
       ed.duplicate(ed.box.id);
-    } else if (cmd || e.altKey) return;
+    } else if (cmd) return;
+    else if (e.key.length === 1 && e.key !== ' ' && ed.box?.kind === 'text') {
+      // Typed on a selected text: the letter lands in its field, which takes the cursor right now.
+      ed.focus = ed.box.id;
+      flushSync();
+    } else if (e.altKey) return;
     else if (e.key === 'Escape') {
       ed.selected = null;
       ed.tool = 'select';

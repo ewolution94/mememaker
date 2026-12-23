@@ -1,41 +1,41 @@
-<!-- Beside the meme (under it on a phone): the texts to fill in, or the tool in hand. -->
+<!--
+  Beside the meme (under it on a phone): what the texts say and how they look, or the tool in hand. On a
+  phone the two are tabs of one panel, so nothing moves while somebody types; from 900 px both show.
+-->
 <script lang="ts">
-  import Sliders from '@lucide/svelte/icons/a-large-small';
-  import LayerTools from './LayerTools.svelte';
+  import Back from '@lucide/svelte/icons/send-to-back';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Flip from '@lucide/svelte/icons/flip-vertical-2';
+  import Front from '@lucide/svelte/icons/bring-to-front';
+  import Trash from '@lucide/svelte/icons/trash-2';
   import Swatches from './Swatches.svelte';
   import TextStyle from './TextStyle.svelte';
-  import { template } from '../../shared/templates.mjs';
-  import { isText, styleFor, textLayer, type Doc } from '../lib/doc.ts';
+  import { isText, styleFor, textLayer, type BoxLayer, type Doc } from '../lib/doc.ts';
   import { ed } from '../lib/editor.svelte.ts';
-  import { locale, t } from '../lib/i18n.svelte.ts';
+  import { t } from '../lib/i18n.svelte.ts';
 
   let host: HTMLDivElement;
-  /** The text whose look is folded out. */
-  let look = $state<string | null>(null);
+  let tab = $state<'write' | 'look'>('write');
 
-  const from = $derived('template' in ed.doc.source ? template(ed.doc.source.template) : undefined);
-  const example = $derived(from?.example?.[locale()]);
-
-  // Something else picked up: the open look folds away.
-  $effect(() => {
-    if (ed.selected && ed.selected !== look) look = null;
+  const name = $derived.by(() => {
+    const box = ed.box;
+    if (!box) return t('look.all');
+    if (isText(box)) return t('text.n', { n: ed.texts.indexOf(box) + 1 });
+    return box.sticker ? t('add.sticker') : t('layer.picture');
   });
 
-  // A second tap on a text in the picture: its field takes the cursor.
+  // A second tap on a text in the picture, or a letter typed on it: its field takes the cursor.
   $effect(() => {
     const id = ed.focus;
     if (!id) return;
     ed.focus = null;
+    tab = 'write';
+    // The other tab hides the field until the class is gone.
+    host.dataset.tab = 'write';
     const field = host.querySelector<HTMLElement>(`[data-text="${id}"] ewo-field`);
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: 'nearest' });
   });
-
-  function useExample() {
-    if (!example) return;
-    let i = 0;
-    ed.set({ ...ed.doc, layers: ed.doc.layers.map((l) => (isText(l) ? { ...l, text: example[i++] ?? l.text } : l)) });
-  }
 
   // ---- white space ---------------------------------------------------------------
   const SIZES = { off: 0, s: 130, m: 210, l: 320 } as const;
@@ -59,7 +59,14 @@
   }
 </script>
 
-<div class="panel" bind:this={host}>
+{#snippet tools(layer: BoxLayer)}
+  <div class="tools">
+    <ewo-button icon variant="quiet" label={t('layer.copy')} title={t('layer.copy')} onclick={() => ed.duplicate(layer.id)}><Copy size={17} /></ewo-button>
+    <ewo-button icon variant="quiet" label={t('edit.remove')} title={t('edit.remove')} onclick={() => ed.remove(layer.id)}><Trash size={17} /></ewo-button>
+  </div>
+{/snippet}
+
+<div class="panel" bind:this={host} data-tab={tab}>
   {#if ed.tool === 'draw'}
     <section>
       <div class="head"><h3 class="label">{t('draw.title')}</h3><ewo-button size="sm" onclick={() => (ed.tool = 'select')}>{t('draw.done')}</ewo-button></div>
@@ -82,47 +89,69 @@
       <div class="pick"><span>{t('style.colour')}</span><Swatches label={t('style.colour')} value={ed.doc.space.colour} onpick={(c, live) => c && ed.set({ ...ed.doc, space: { ...ed.doc.space, colour: c } }, live ? 'space' : '')} /></div>
     </section>
   {:else}
-    {#if ed.box?.kind === 'pic'}
-      <section class="card">
-        <div class="head"><h3 class="label">{ed.box.sticker ? t('add.sticker') : t('layer.picture')}</h3><LayerTools layer={ed.box} /></div>
-      </section>
-    {/if}
-    {#each ed.texts as layer, i (layer.id)}
-      <section class="text" class:on={layer.id === ed.selected} data-text={layer.id}>
+    <div class="tabs">
+      <ewo-segmented label={t('tab.label')} value={tab} onchange={(e: CustomEvent<{ value: string }>) => e.detail?.value && (tab = e.detail.value as typeof tab)}>
+        <option value="write">{t('tab.write')}</option><option value="look">{t('tab.look')}</option>
+      </ewo-segmented>
+      {#if ed.box}{@render tools(ed.box)}{/if}
+    </div>
+    <section class="fields">
+      {#each ed.texts as layer, i (layer.id)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="write" onfocusin={() => (ed.selected = layer.id)}>
+        <div class="text" class:on={layer.id === ed.selected} data-text={layer.id} onfocusin={() => (ed.selected = layer.id)}>
           <ewo-field
             multiline autogrow rows={1} nolabel
             label={t('text.n', { n: i + 1 })}
-            placeholder={example?.[i] ? t('text.eg', { text: example[i] }) : t('text.write')}
+            placeholder={t('text.n', { n: i + 1 })}
             value={layer.text}
             oninput={(e: CustomEvent<{ value: string }>) => typeof e.detail?.value === 'string' && ed.patch(layer.id, { text: e.detail.value }, 'type')}
           ></ewo-field>
-          <ewo-button icon size="lg" variant="quiet" label={t('text.look', { n: i + 1 })} title={t('text.look', { n: i + 1 })} aria-expanded={look === layer.id} onclick={() => { look = look === layer.id ? null : layer.id; ed.selected = layer.id; }}><Sliders size={20} /></ewo-button>
         </div>
-        {#if look === layer.id}
-          <TextStyle {layer} />
-          <LayerTools {layer} />
-        {/if}
-      </section>
-    {:else}
-      <p>{t('text.none')}</p>
-    {/each}
-    {#if example && !ed.written && ed.texts.length}
-      <div><ewo-button size="sm" onclick={useExample}>{t('text.example')}</ewo-button></div>
-    {/if}
-    {#if from?.src}<p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('edit.credit')}</a></p>{/if}
+      {:else}
+        <p>{t('text.none')}</p>
+      {/each}
+      {#if 'template' in ed.doc.source}<p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('edit.credit')}</a></p>{/if}
+    </section>
+    <section class="look">
+      <div class="head"><h3 class="label">{name}</h3><div class="wide">{#if ed.box}{@render tools(ed.box)}{/if}</div></div>
+      {#if ed.looked.length}
+        <TextStyle layers={ed.looked} />
+      {:else if ed.box?.kind === 'pic'}
+        {@const pic = ed.box}
+        <div class="acts">
+          <ewo-button onclick={() => ed.patch(pic.id, { flip: !pic.flip })}><Flip slot="start" size={17} />{t('layer.flip')}</ewo-button>
+          <ewo-button onclick={() => ed.stack(pic.id, true)}><Front slot="start" size={17} />{t('layer.front')}</ewo-button>
+          <ewo-button onclick={() => ed.stack(pic.id, false)}><Back slot="start" size={17} />{t('layer.back')}</ewo-button>
+        </div>
+      {:else}
+        <p>{t('text.none')}</p>
+      {/if}
+    </section>
   {/if}
 </div>
 
 <style>
   .panel { display: grid; gap: 0.7rem; align-content: start; padding: 0.9rem var(--gutter) 1.2rem; }
   section { display: grid; gap: 0.8rem; min-width: 0; }
-  .text { padding-left: 0.7rem; margin-left: -0.7rem; border-left: 3px solid transparent; }
+  .fields { gap: 0.6rem; }
+  .text { padding-left: 0.7rem; margin-left: calc(-0.7rem - 3px); border-left: 3px solid transparent; }
   .text.on { border-color: var(--ewo-accent); }
-  .write { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem; align-items: start; }
   /* One line until there's more to say (Folio's multiline field starts at two). */
-  .write ewo-field::part(control) { min-height: 44px; }
+  .text ewo-field::part(control) { min-height: 44px; }
+  .tabs { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+  .tools { display: flex; gap: 2px; margin-right: -0.5rem; }
+  .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .look { gap: 0.6rem; }
+  .look .head { min-height: 36px; }
+  @media (min-width: 900px) {
+    .tabs { display: none; }
+    .look { margin-top: 0.5rem; padding-top: 0.8rem; border-top: 1px solid var(--ewo-line); }
+  }
+  @media (max-width: 899.98px) {
+    .wide { display: none; }
+    .look .head { min-height: 0; }
+    [data-tab='write'] .look, [data-tab='look'] .fields { display: none; }
+  }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .line { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); align-items: center; gap: 0.6rem; font-size: var(--ewo-text-sm); color: var(--ewo-fg-2); }
   .pick { display: grid; gap: 0.45rem; font-size: var(--ewo-text-sm); color: var(--ewo-fg-2); }

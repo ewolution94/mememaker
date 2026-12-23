@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as d from '../src/lib/doc.ts';
 import { fit, wrap } from '../src/lib/fit.ts';
+import { linked } from '../src/lib/imgflip.ts';
 import { find } from '../src/lib/search.ts';
-import { ORIGINALS, TEMPLATES, template } from '../shared/templates.mjs';
+import { TEMPLATES, template } from '../shared/templates.mjs';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, msg ?? `${a} is not ${b}`);
 const box = (part) => ({ ...d.textLayer('caption', { x: 100, y: 100, w: 400, h: 200 }), ...part });
@@ -14,7 +15,7 @@ const topLeft = (l) => {
 };
 
 test('a template opens with an empty text in every slot', () => {
-  for (const t of [...ORIGINALS, ...TEMPLATES]) {
+  for (const t of TEMPLATES) {
     const doc = d.fromTemplate(t);
     assert.equal(d.texts(doc).length, t.slots.length);
     assert.ok(d.texts(doc).every((l) => l.text === ''));
@@ -36,13 +37,13 @@ test('the export: at least 1000 and at most 2400 wide, never over 4096 tall, whi
   assert.deepEqual(size(d.fromPicture('x', 300, 300)), [1000, 1000]);
   assert.deepEqual(size(d.fromPicture('x', 6000, 6000)), [2400, 2400]);
   assert.equal(size(d.fromPicture('x', 1000, 9000))[1], 4096);
-  const doc = d.fromTemplate(template('no-yes'));
+  const doc = d.fromPicture('x', 1600, 1600);
   doc.space = { top: 210, bottom: 130, colour: '#ffffff' };
   assert.deepEqual(size(doc), [1600, 2144]);
 });
 
 test('white space lies outside the picture: nothing on it moves', () => {
-  const doc = d.fromTemplate(template('no-yes'));
+  const doc = d.fromTemplate(template('drake-hotline-bling'));
   doc.space.top = 210;
   assert.deepEqual(d.frame(doc), { x: 0, y: -210, w: 1000, h: 1210 });
 });
@@ -69,6 +70,45 @@ test('pulling the corner keeps the opposite one where it is, at any angle', () =
     near(ay, by, `y at ${turn}`);
     assert.ok(next.w >= d.MIN_BOX && next.h >= d.MIN_BOX);
   }
+});
+
+test('any of the four corners holds its opposite', () => {
+  // Where a corner is on the canvas.
+  const corner = (l, sx, sy) => {
+    const a = (l.turn * Math.PI) / 180, ox = (sx * l.w) / 2, oy = (sy * l.h) / 2;
+    return [l.x + l.w / 2 + ox * Math.cos(a) - oy * Math.sin(a), l.y + l.h / 2 + ox * Math.sin(a) + oy * Math.cos(a)];
+  };
+  for (const turn of [0, 25, -100])
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const l = box({ turn }), [px, py] = corner(l, sx * 1.5, sy * 1.5);
+      const next = { ...l, ...d.resizeTo(l, px, py, sx, sy) };
+      const was = corner(l, -sx, -sy), is = corner(next, -sx, -sy), pulled = corner(next, sx, sy);
+      near(was[0], is[0]);
+      near(was[1], is[1]);
+      near(pulled[0], px);
+      near(pulled[1], py);
+    }
+});
+
+test('letters grow with a box pulled larger both ways, not with one pulled wide', () => {
+  const l = box();
+  near(d.resizeTo(l, 900, 500).style.max, l.style.max * 2);
+  assert.equal(d.resizeTo(l, 900, 300).style, undefined);
+  assert.equal(d.resizeTo(l, 300, 200).style, undefined);
+});
+
+test('a letter size of one’s own: the box grows round its middle and stays on the canvas', () => {
+  const doc = d.fromPicture('x', 1000, 1000), l = box({ y: 10, h: 100 });
+  assert.deepEqual(d.sized(doc, l, 90, { w: 0, h: 0 }), { x: l.x, y: l.y, w: l.w, h: l.h, style: { ...l.style, max: 90 } });
+  const big = d.sized(doc, l, 200, { w: 600, h: 300 });
+  assert.deepEqual([big.x + 0, big.y + 0, big.w, big.h], [0, 0, 600, 300]);
+});
+
+test('a link to imgflip names its picture; other text is left alone', () => {
+  const drake = { file: '30b1gx' };
+  for (const link of ['https://imgflip.com/memetemplate/181913649/Drake-Hotline-Bling', 'imgflip.com/meme/181913649/Drake-Hotline-Bling?x=1', 'https://imgflip.com/memegenerator/181913649', 'https://i.imgflip.com/30b1gx.jpg', ' https://i.imgflip.com/4/30b1gx.jpg ', 'https://imgflip.com/i/30b1gx']) assert.deepEqual(linked(link), drake, link);
+  assert.deepEqual(linked('https://imgflip.com/memegenerator/Futurama-Fry'), { name: 'Futurama Fry' });
+  for (const text of ['drake', 'https://imgflip.com', 'https://imgflip.com/memetemplates', 'https://example.com/memetemplate/181913649', 'https://imgflip.com.example.com/i/30b1gx']) assert.equal(linked(text), null, text);
 });
 
 test('a picture keeps its shape, and no box gets smaller than a finger can hold', () => {
@@ -121,9 +161,8 @@ test('search: names before synonyms, both languages, accents or not', () => {
   assert.equal(find(TEMPLATES, 'two but')[0].id, 'two-buttons');
   assert.equal(find(TEMPLATES, 'zwei knöpfe')[0].id, 'two-buttons');
   assert.equal(find(TEMPLATES, 'zwei knopfe')[0].id, 'two-buttons');
-  assert.equal(find(TEMPLATES, 'drake')[0].id, 'no-yes');
   assert.deepEqual(find(TEMPLATES, 'zzz'), []);
-  assert.equal(find(ORIGINALS, 'drake')[0].id, 'drake-hotline-bling');
-  assert.equal(find(ORIGINALS, 'abgelenkt')[0].id, 'distracted-boyfriend');
-  assert.equal(find(ORIGINALS, 'grus plan')[0].id, 'grus-plan');
+  assert.equal(find(TEMPLATES, 'drake')[0].id, 'drake-hotline-bling');
+  assert.equal(find(TEMPLATES, 'abgelenkt')[0].id, 'distracted-boyfriend');
+  assert.equal(find(TEMPLATES, 'grus plan')[0].id, 'grus-plan');
 });

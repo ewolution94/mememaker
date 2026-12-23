@@ -1,21 +1,24 @@
 <!--
-  The gallery: your own picture first, the memes kept on this device, then the original templates and the
-  ones drawn for Pointe. A picture dropped or pasted anywhere starts a meme.
+  The gallery: your own picture first, the memes kept on this device, then the templates. A picture dropped
+  or pasted anywhere starts a meme, and so does a link to a picture on imgflip.
 -->
 <script lang="ts">
   import ImageUp from '@lucide/svelte/icons/image-up';
+  import Out from '@lucide/svelte/icons/arrow-up-right';
   import Search from '@lucide/svelte/icons/search';
   import SquareDashed from '@lucide/svelte/icons/square-dashed';
   import Trash from '@lucide/svelte/icons/trash-2';
   import { onMount } from 'svelte';
-  import { ORIGINALS, TEMPLATES, type Template } from '../../shared/templates.mjs';
+  import { TEMPLATES, type Template } from '../../shared/templates.mjs';
   import Thumb from './Thumb.svelte';
   import { blank, fromPicture, type Doc } from '../lib/doc.ts';
-  import { importPicture, pictureIn, thumbOf } from '../lib/files.ts';
+  import { importLinked, importPicture, pictureIn, thumbOf, type Imported } from '../lib/files.ts';
+  import { linked } from '../lib/imgflip.ts';
   import { locale, t } from '../lib/i18n.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { say } from '../lib/say.ts';
   import { find } from '../lib/search.ts';
+  import type { Key } from '../lib/strings.ts';
   import { dropDraft, listDrafts, putDraft, type Draft } from '../lib/store.ts';
 
   let { onsettings }: { onsettings: () => void } = $props();
@@ -26,7 +29,7 @@
   let busy = $state(false);
   let mine = $state.raw<{ draft: Draft; src: string | null }[]>([]);
 
-  const found = $derived({ originals: find(ORIGINALS, query), drawn: find(TEMPLATES, query) });
+  const found = $derived(find(TEMPLATES, query));
   const columns = $derived(width >= 1240 ? 5 : width >= 960 ? 4 : width >= 640 ? 3 : 2);
   // Each template goes under the shortest column so far, so the rows stay close to the list's order.
   const lay = (items: Template[]) => {
@@ -59,18 +62,31 @@
     router.go(`/edit#${kept.id}`);
   }
 
-  async function take(file: File | undefined) {
-    if (!file || busy) return;
+  async function take(read: () => Promise<Imported>, unreadable: Key) {
+    if (busy) return;
     busy = true;
     try {
-      const pic = await importPicture(file);
+      const pic = await read();
       if (pic.gif) say(t('say.still'));
       await start(fromPicture(pic.id, pic.w, pic.h));
     } catch {
-      say(t('say.unreadable'), { tone: 'bad', duration: 5000 });
+      say(t(unreadable), { tone: 'bad', duration: 5000 });
     } finally {
       busy = false;
     }
+  }
+  const takeFile = (file: File | undefined) => file && take(() => importPicture(file), 'say.unreadable');
+
+  /** A link to imgflip opens what it means: one of our templates with its text places, or the bare picture. */
+  function follow(text: string): boolean {
+    const link = linked(text);
+    if (!link) return false;
+    const known = 'file' in link ? TEMPLATES.find((x) => x.src.split('/').pop()!.split('.')[0] === link.file) : find(TEMPLATES, link.name)[0];
+    query = '';
+    if (known) router.go(`/t/${known.id}`);
+    else if ('file' in link) void take(() => importLinked(link.file), 'say.noLink');
+    else say(t('say.noLink'), { tone: 'bad', duration: 6000 });
+    return true;
   }
 
   async function remove(draft: Draft) {
@@ -88,8 +104,8 @@
     const file = pictureIn(e.clipboardData);
     if (file) {
       e.preventDefault();
-      void take(file);
-    }
+      void takeFile(file);
+    } else if (follow(e.clipboardData?.getData('text') ?? '')) e.preventDefault();
   }}
   ondragover={(e) => {
     e.preventDefault();
@@ -101,34 +117,9 @@
   ondrop={(e) => {
     e.preventDefault();
     over = false;
-    void take(pictureIn(e.dataTransfer));
+    void takeFile(pictureIn(e.dataTransfer));
   }}
 />
-
-{#snippet grid(items: Template[])}
-  <div class="grid" style:--cols={columns}>
-    {#each lay(items) as col, i (i)}
-      <ul>
-        {#each col.items as item (item.id)}
-          <li>
-            <a
-              class="tile"
-              href="/t/{item.id}"
-              onclick={(e) => {
-                if (e.metaKey || e.ctrlKey) return;
-                e.preventDefault();
-                router.go(`/t/${item.id}`);
-              }}
-            >
-              <Thumb template={item} />
-              <span class="name">{item.name[locale()]}</span>
-            </a>
-          </li>
-        {/each}
-      </ul>
-    {/each}
-  </div>
-{/snippet}
 
 <header>
   <h1><img src="/icon.svg" alt="" width="30" height="30" />Pointe</h1>
@@ -149,7 +140,7 @@
         accept="image/*,.heic,.heif"
         aria-label={t('home.own')}
         onchange={(e) => {
-          void take(e.currentTarget.files?.[0]);
+          void takeFile(e.currentTarget.files?.[0]);
           e.currentTarget.value = '';
         }}
       />
@@ -185,25 +176,42 @@
 
   <div class="bar">
     <h2>{t('home.templates')}</h2>
-    <ewo-field class="search" type="search" label={t('home.search')} nolabel placeholder={t('home.search')} value={query} oninput={(e: CustomEvent<{ value: string }>) => e.detail && typeof e.detail === 'object' && (query = e.detail.value)}>
+    <ewo-field class="search" type="search" label={t('home.search')} nolabel placeholder={t('home.search')} value={query} oninput={(e: CustomEvent<{ value: string }>) => e.detail && typeof e.detail === 'object' && !follow(e.detail.value) && (query = e.detail.value)}>
       <Search slot="start" size={16} aria-hidden="true" />
     </ewo-field>
   </div>
 
-  {#if found.originals.length}
-    {@render grid(found.originals)}
-    <p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('home.credit')}</a></p>
-  {/if}
-  {#if found.drawn.length}
-    <h2 class="drawn">{t('home.drawn')}</h2>
-    {@render grid(found.drawn)}
-  {/if}
-  {#if !found.originals.length && !found.drawn.length}
-    <div class="none">
-      <p>{t('home.none', { q: query })} {t('home.noneHint')}</p>
-      <ewo-button onclick={() => (query = '')}>{t('home.clear')}</ewo-button>
+  {#if found.length}
+    <div class="grid" style:--cols={columns}>
+      {#each lay(found) as col, i (i)}
+        <ul>
+          {#each col.items as item (item.id)}
+            <li>
+              <a
+                class="tile"
+                href="/t/{item.id}"
+                onclick={(e) => {
+                  if (e.metaKey || e.ctrlKey) return;
+                  e.preventDefault();
+                  router.go(`/t/${item.id}`);
+                }}
+              >
+                <Thumb template={item} />
+                <span class="name">{item.name[locale()]}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/each}
     </div>
+  {:else}
+    <p class="none">{t('home.none', { q: query })}</p>
   {/if}
+  <div class="more">
+    <p>{t('home.more')}</p>
+    <ewo-button href="https://imgflip.com/{query ? `memesearch?q=${encodeURIComponent(query)}` : 'memetemplates'}" target="_blank">{query ? t('home.lookFor', { q: query }) : t('home.look')}<Out slot="end" size={15} /></ewo-button>
+    <p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('home.credit')}</a></p>
+  </div>
 </main>
 
 {#if over}<div class="over" aria-hidden="true"></div>{/if}
@@ -260,11 +268,11 @@
   .tile { display: grid; gap: 0.4rem; border-radius: var(--ewo-r-sm); transition: transform 160ms var(--ewo-ease); }
   .tile :global(.pic) { border-radius: var(--ewo-r-sm); box-shadow: 0 0 0 1px var(--ewo-line); }
   .name { font-size: var(--ewo-text-sm); font-weight: 500; color: var(--ewo-fg-2); }
-  .credit { margin: 1.1rem 0 0; font-size: var(--ewo-text-sm); color: var(--ewo-fg-3); }
+  .none { padding-bottom: 0.5rem; }
+  .more { display: grid; justify-items: start; gap: 0.9rem; max-width: 60ch; margin-top: 2rem; color: var(--ewo-fg-2); line-height: 1.5; }
+  .none + .more { margin-top: 0.5rem; }
+  .credit { font-size: var(--ewo-text-sm); color: var(--ewo-fg-3); }
   .credit a { text-decoration: underline; text-underline-offset: 0.2em; }
-  .drawn { margin: 2.6rem 0 0.9rem; }
-  .bar + .drawn { margin-top: 0; }
-  .none { display: grid; justify-items: start; gap: 0.9rem; padding: 1.5rem 0 3rem; color: var(--ewo-fg-2); }
   .over { position: fixed; inset: 8px; z-index: 50; border: 3px dashed var(--ewo-accent); border-radius: var(--ewo-r-lg); pointer-events: none; }
 
   @media (min-width: 900px) {

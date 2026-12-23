@@ -23,14 +23,14 @@ before(async () => {
 after(() => child?.kill());
 
 test('the page, on every address the app has', { skip: !built }, async () => {
-  for (const path of ['/', '/t/no-yes', '/t/0-days-without', '/edit']) {
+  for (const path of ['/', '/t/doge', '/t/0-days-without', '/edit']) {
     const res = await fetch(url + path);
     assert.equal(res.status, 200, path);
     assert.match(await res.text(), /<div id="app">/);
   }
 });
 
-test('its content policy: our own origin, blob: for the pictures people pick, imgflip for the originals', { skip: !built }, async () => {
+test('its content policy: our own origin, blob: for the pictures people pick, imgflip for the templates', { skip: !built }, async () => {
   const csp = (await fetch(url)).headers.get('content-security-policy');
   assert.match(csp, /img-src[^;]*'self'[^;]*blob:/);
   assert.match(csp, /default-src 'self'/);
@@ -49,7 +49,7 @@ test('the pre-paint script is in the page, and the policy lets exactly that one 
 });
 
 test('drawings come as SVG; a file that is not there is a 404, not the page', { skip: !built }, async () => {
-  assert.match((await fetch(`${url}/templates/no-yes.svg`)).headers.get('content-type'), /svg/);
-  assert.equal((await fetch(`${url}/templates/nope.svg`)).status, 404);
+  assert.match((await fetch(`${url}/stickers/crown.svg`)).headers.get('content-type'), /svg/);
+  assert.equal((await fetch(`${url}/stickers/nope.svg`)).status, 404);
   assert.equal((await fetch(`${url}/assets/nope.js`)).status, 404);
 });

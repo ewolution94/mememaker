@@ -1,5 +1,6 @@
 // The way in and the way out: a file into a picture the store can keep, and a meme into a file.
 
+import { HOST } from '../../shared/originals.mjs';
 import { exportScale, frame, isText, newId, texts, type Doc, type Font } from './doc.ts';
 import { draw, loadFonts } from './draw.ts';
 import { allLoaded, imageFrom, loadPictures, picturesOf } from './pictures.ts';
@@ -41,6 +42,18 @@ export async function importPicture(file: File): Promise<Imported> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** A picture of imgflip's by its file name: which ending it has, only asking tells. Throws when there is none. */
+export async function importLinked(file: string): Promise<Imported> {
+  for (const end of ['jpg', 'png']) {
+    const res = await fetch(`${HOST}/${file}.${end}`).catch(() => null);
+    if (res?.ok) {
+      const blob = await res.blob();
+      return importPicture(new File([blob], `${file}.${end}`, { type: blob.type }));
+    }
+  }
+  throw new Error('no such picture');
 }
 
 const fontsOf = (doc: Doc) => new Set<Font>(texts(doc).map((l) => l.style.font));

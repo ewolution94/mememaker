@@ -1,5 +1,5 @@
-// The pictures a meme draws with, loaded once and kept: the drawn templates and the stickers from our own
-// server, the original ones from imgflip, and the user's own pictures from this device's store.
+// The pictures a meme draws with, loaded once and kept: the templates from
+// imgflip, the stickers from our own server, and the user's own pictures from this device's store.
 
 import { template } from '../../shared/templates.mjs';
 import type { Doc, PicLayer } from './doc.ts';
@@ -29,13 +29,14 @@ function load(key: string): Promise<HTMLImageElement | undefined> {
   const id = key.slice(2);
   job = (async () => {
     try {
-      let src = key[0] === 't' ? (template(id)?.src ?? `/templates/${id}.svg`) : `/stickers/${id}.svg`;
+      let src = key[0] === 't' ? template(id)?.src : `/stickers/${id}.svg`;
       if (key[0] === 'i') {
         const kept = await getImage(id);
         if (!kept) return undefined;
         // The address lives as long as the picture does: a canvas may draw it at any time.
         src = URL.createObjectURL(kept);
       }
+      if (!src) return undefined;
       const img = await imageFrom(src);
       loaded.set(key, img);
       return img;

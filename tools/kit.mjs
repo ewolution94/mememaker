@@ -1,6 +1,5 @@
-// The drawing kit behind Pointe's templates and stickers: flat colour, one ink outline, and a cast of
-// five (a goose, a cat, a capybara, a pigeon and the bean people). Everything returns SVG as a string,
-// so a template is a function of a few poses (tools/art.mjs) and the whole library redraws at once.
+// The drawing kit behind Pointe's stickers: flat colour, one ink outline, and three heads with moods (a
+// goose, a cat and a capybara). Everything returns SVG as a string (tools/art.mjs).
 
 export const INK = '#1d1815';
 export const C = {
@@ -18,8 +17,6 @@ const n = (v) => +v.toFixed(1);
 export const g = (inner, t = '') => `<g${t ? ` transform="${t}"` : ''}>${inner}</g>`;
 const line = (w = ol) => `stroke="${INK}" stroke-width="${n(w)}" stroke-linejoin="round" stroke-linecap="round"`;
 
-export const rect = (x, y, w, h, fill, { r = 0, o = true, extra = '' } = {}) =>
-  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${r}" fill="${fill}" ${o ? line() : ''} ${extra}/>`;
 export const ell = (x, y, rx, ry, fill, { o = true, extra = '' } = {}) =>
   `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${fill}" ${o ? line() : ''} ${extra}/>`;
 export const shape = (d, fill, { o = true, extra = '', w } = {}) => `<path d="${d}" fill="${fill}" ${o ? line(w) : ''} ${extra}/>`;
@@ -37,19 +34,6 @@ export function rays(cx, cy, r, count, fill, turn = 0) {
     d += `M${n(cx)} ${n(cy)} L${n(cx + r * Math.cos(a))} ${n(cy + r * Math.sin(a))} L${n(cx + r * Math.cos(b))} ${n(cy + r * Math.sin(b))} Z `;
   }
   return `<path d="${d}" fill="${fill}"/>`;
-}
-
-/** Halftone dots in a box, growing from one side to the other: the print's shadow. */
-export function halftone(x, y, w, h, fill, { step = 26, max = 9, from = 'top', opacity = 0.35 } = {}) {
-  let out = '';
-  for (let j = 0; j * step < h; j++)
-    for (let i = 0; i * step < w; i++) {
-      const px = x + i * step + (j % 2 ? step / 2 : 0), py = y + j * step;
-      const f = from === 'top' ? 1 - (j * step) / h : from === 'bottom' ? (j * step) / h : from === 'left' ? 1 - (i * step) / w : (i * step) / w;
-      const r = max * f;
-      if (r > 0.8 && px < x + w) out += `<circle cx="${n(px)}" cy="${n(py)}" r="${n(r)}"/>`;
-    }
-  return `<g fill="${fill}" opacity="${opacity}">${out}</g>`;
 }
 
 export const sweat = (x, y, s = 1, colour = C.sky) =>
@@ -185,50 +169,9 @@ export function goose(x, y, o = {}) {
   });
 }
 
-export function pigeon(x, y, o = {}) {
-  const { eyes = 'open', mouth: m = 'flat', look = [0, 0], colour = '#9fa9bd', body = true } = o;
-  return place(x, y, o, () => {
-    const torso = !body ? '' : limbs(o.back, colour, 44) +
-      shape('M-62 60 C-140 130 -152 260 -124 378 L124 378 C152 260 140 130 62 60 Z', colour) +
-      shape('M-70 72 C-96 112 -100 138 -96 150 Q-48 176 0 176 Q48 176 96 150 C100 138 96 112 70 72 Z', '#5fae96', { o: false }) + stroke('M-86 122 Q0 160 86 122', '#a98bd6', 16) +
-      ink('M-62 60 C-140 130 -152 260 -124 378 M62 60 C140 130 152 260 124 378');
-    const head =
-      shape('M0 -90 C58 -90 88 -50 88 2 C88 60 52 88 0 88 C-52 88 -88 60 -88 2 C-88 -50 -58 -90 0 -90 Z', colour) +
-      eye(eyes, -44, -20, 25, look, colour, -1) + eye(eyes, 44, -20, 25, look, colour, 1) + brows(o.brows, 44, -62, 24) +
-      ell(0, 12, 20, 11, C.white) + bill(m, 40, 30, '#4b4f5e');
-    return torso + call(o.under) + g(head + call(o.over), o.nod ? `rotate(${o.nod})` : '') + limbs(o.arms, colour, 44) + call(o.front);
-  });
-}
-
-/** A bean person: one capsule, hair on top. hair: tuft bob curls bun cap '' */
-export function bean(x, y, o = {}) {
-  const { eyes = 'open', mouth: m = 'smile', look = [0, 0], colour = C.mustard, body = true, hair = 'tuft', hairColour = INK, shirt } = o;
-  return place(x, y, o, () => {
-    const down = body ? 378 : 100;
-    const back = hair === 'bob' ? shape('M-116 -20 C-124 -130 124 -130 116 -20 L122 96 Q90 118 74 92 L-74 92 Q-90 118 -122 96 Z', hairColour) : hair === 'bun' ? ell(0, -140, 40, 36, hairColour) : '';
-    const trunk = body
-      ? shape(`M-98 -6 C-98 -72 -56 -104 0 -104 C56 -104 98 -72 98 -6 L108 ${down} L-108 ${down} Z`, colour)
-      : shape('M0 -104 C60 -104 98 -72 98 -4 C98 62 58 98 0 98 C-58 98 -98 62 -98 -4 C-98 -72 -60 -104 0 -104 Z', colour);
-    const clothes = body && shirt ? shape(`M-101 120 Q0 156 101 120 L108 ${down} L-108 ${down} Z`, shirt) : '';
-    const top = {
-      tuft: ink('M-8 -104 Q-20 -138 6 -146 M10 -104 Q14 -130 36 -132', ol * 1.5, `style="stroke:${hairColour}"`),
-      bob: shape('M-98 -10 C-104 -110 104 -110 98 -10 C70 -34 40 -62 24 -70 C-10 -40 -60 -20 -98 -10 Z', hairColour),
-      bun: shape('M-96 -18 C-96 -112 96 -112 96 -18 C50 -58 -50 -58 -96 -18 Z', hairColour),
-      curls: [-74, -38, 0, 38, 74].map((cx, i) => ell(cx, [-70, -98, -108, -98, -70][i], 30, 28, hairColour)).join(''),
-      cap: shape('M-98 -36 C-94 -118 94 -118 98 -36 Z', hairColour) + shape('M-6 -40 L140 -40 Q150 -20 128 -18 L-6 -22 Z', hairColour),
-    }[hair] ?? '';
-    const face = eye(eyes, -38, 0, 22, look, colour, -1) + eye(eyes, 38, 0, 22, look, colour, 1) + brows(o.brows, 38, -40, 22) + mouth(m, 0, 52, 28);
-    return limbs(o.backArms, shirt ?? colour, 42) + limbs(o.back, colour, 42) + g(back, o.nod ? `rotate(${o.nod})` : '') + trunk + clothes + call(o.under) + g(face + top + call(o.over), o.nod ? `rotate(${o.nod})` : '') + limbs(o.arms, colour, 42) + call(o.front);
-  });
-}
-
 /** Something drawn in local space with the outline kept at its width: at(x, y, s, () => …). */
 export const at = (x, y, s, draw, turn = 0) => place(x, y, { s, turn }, draw);
 
-export const cloud = (x, y, s, fill = C.white) =>
-  at(x, y, s, () => shape('M-90 30 A40 40 0 0 1 -80 -44 A56 56 0 0 1 20 -66 A46 46 0 0 1 90 -30 A34 34 0 0 1 84 30 Z', fill));
-export const mug = (x, y, s, fill = C.tomato) =>
-  at(x, y, s, () => ink('M40 -26 C84 -34 84 30 38 24', ol * 2.6) + stroke('M40 -26 C84 -34 84 30 38 24', fill, ol * 0.9) + shape('M-44 -46 L44 -46 L38 46 Q0 54 -38 46 Z', fill) + ell(0, -46, 44, 11, '#6b3e23') + ink('M-14 -72 q-12 -14 0 -28 t0 -28 M14 -72 q-12 -14 0 -28 t0 -28', ol * 0.8));
 export const tophat = (x, y, s, turn = 0) => at(x, y, s, () => shape('M-62 0 L-56 -112 Q0 -126 56 -112 L62 0 Z', '#2c2a36') + shape('M-61 -34 Q0 -18 61 -34 L62 0 L-62 0 Z', C.tomato) + ell(0, 0, 104, 18, '#2c2a36'), turn);
 
 export const svg = (w, h, ground, inner, defs = '') =>

@@ -7,12 +7,9 @@ export interface Template {
   name: { en: string; de: string };
   words: string;
   slots: Slot[];
-  /** A joke per slot, on the drawn ones. */
-  example?: { en: string[]; de: string[] };
-  /** An original: where its picture is, and how wide that is in pixels. */
-  src?: string;
-  px?: number;
+  /** Where its picture is, and how wide that is in pixels. */
+  src: string;
+  px: number;
 }
 export const TEMPLATES: Template[];
-export const ORIGINALS: Template[];
 export function template(id: string): Template | undefined;

@@ -1,6 +1,6 @@
-// The link preview, public/og.png (1200 × 630): four templates with their jokes, drawn by the built app
-// itself, beside the name. Run it after `npm run build`, when the look changes, and raise og.png's ?v= in
-// index.html: `npm run og`.
+// The link preview, public/og.png (1200 × 630): three memes made of Pointe's own stickers beside the name,
+// never one of the templates, which aren't ours to print. Run it after `npm run build`, when the look
+// changes, and raise og.png's ?v= in index.html: `npm run og`.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 
@@ -11,36 +11,26 @@ for (let i = 0; i < 50 && !(await fetch(`${base}/healthz`).then((r) => r.ok, () 
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, locale: 'en-GB', colorScheme: 'light', deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, locale: 'en-GB', colorScheme: 'light' });
   await page.goto(base);
-  await page.waitForTimeout(1200);
-  const shots = await page.evaluate(async () => {
-    const out = [];
-    for (const id of ['two-buttons', 'shocked', 'no-yes', 'side-eye']) {
-      const tile = document.querySelector(`.tile[href="/t/${id}"]`);
-      tile.scrollIntoView({ block: 'center' });
-      await new Promise((r) => setTimeout(r, 500));
-      out.push(tile.querySelector('canvas').toDataURL());
-    }
-    return out;
-  });
-  await page.setViewportSize({ width: 1200, height: 630 });
-  await page.evaluate((shots) => {
-    const card = (src, style) => `<img src="${src}" style="position:absolute;border-radius:14px;box-shadow:0 24px 50px -18px rgb(60 0 25 / .65);${style}">`;
+  await page.evaluate(async () => {
+    const pic = (id, style) => `<img src="/stickers/${id}.svg" style="position:absolute;${style}">`;
+    const say = (text, side) => `<div style="position:absolute;left:0;right:0;${side}:12px;text-align:center;font:400 42px/1.08 Anton;text-transform:uppercase;color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill">${text}</div>`;
+    const card = (ground, place, inside) => `<div style="position:absolute;width:330px;height:330px;overflow:hidden;border-radius:16px;background:${ground};box-shadow:0 24px 50px -18px rgb(60 0 25 / .65);${place}">${inside}</div>`;
     document.body.innerHTML = `<div style="position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#ec3f7d,#a5144b);color:#fff">
       <div style="position:absolute;left:72px;top:0;bottom:0;width:470px;display:grid;align-content:center;gap:22px">
         <img src="/icon.svg" width="104" height="104" style="border-radius:24px;box-shadow:0 10px 30px rgb(60 0 25 / .45)">
         <div style="font:400 128px/1 Anton;text-transform:uppercase">Pointe</div>
         <div style="font:500 34px/1.35 Geist,sans-serif;max-width:440px">A meme maker that runs on your device.</div>
       </div>
-      ${card(shots[0], 'left:575px;top:-36px;width:280px;transform:rotate(-5deg)')}
-      ${card(shots[1], 'left:880px;top:-60px;width:290px;transform:rotate(4deg)')}
-      ${card(shots[2], 'left:600px;top:345px;width:270px;transform:rotate(3deg)')}
-      ${card(shots[3], 'left:895px;top:335px;width:310px;transform:rotate(-4deg)')}
+      ${card('#8fd0f5', 'left:560px;top:16px;transform:rotate(-5deg)', pic('goose-head', 'left:65px;top:68px;width:200px') + pic('shades', 'left:78px;top:118px;width:176px') + say('Made a meme', 'top') + say('told nobody', 'bottom'))}
+      ${card('#ffc83d', 'left:896px;top:48px;transform:rotate(4deg)', pic('cat-head', 'left:62px;top:88px;width:206px') + pic('crown', 'left:104px;top:36px;width:126px') + say('just one more', 'bottom'))}
+      ${card('#a9e3d2', 'left:580px;top:374px;transform:rotate(3deg)', pic('capy-head', 'left:65px;top:76px;width:200px') + pic('sweat', 'left:262px;top:96px;width:36px') + say('It’s 2 am', 'top'))}
     </div>`;
-  }, shots);
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: 'public/og.png', scale: 'css' });
+    await document.fonts.load('400 40px Anton');
+    await Promise.all([...document.images].map((i) => i.decode()));
+  });
+  await page.screenshot({ path: 'public/og.png' });
 } finally {
   await browser.close();
   server.kill();

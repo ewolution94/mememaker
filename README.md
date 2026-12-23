@@ -6,16 +6,17 @@ desktop; English and German; light and dark; installable, and it works offline w
 
 ## How it works
 
-**97 originals, loaded from imgflip** (`shared/originals.mjs`): their usual names, and where the text goes on
-each. The pictures belong to their owners and are never in this repo or on our server: the browser asks
-`i.imgflip.com` for them, which its public list allows, and the gallery and the editor link back, which its
-terms ask for. imgflip sees the visitor's IP address and which pictures were loaded; the settings say so. The
-service worker keeps each picture once it has been seen. `npm run check:originals` asks whether all are still
-there.
+**213 templates, loaded from imgflip** (`shared/originals.mjs`): their usual names, and where the text goes on
+each. The first 97 are its most used of late 2026, the rest were on that list in earlier years. The pictures
+belong to their owners and are never in this repo or on our server: the browser asks `i.imgflip.com` for them,
+and the gallery and the editor link back, which its terms ask for. imgflip sees the visitor's IP address and
+which pictures were loaded; the settings say so. The service worker keeps each picture once it has been seen.
 
-**25 templates of our own**, after the originals: the same well-known formats, drawn for Pointe, with a cast of their own: a goose, a cat, a capybara, a pigeon and the bean people. `tools/kit.mjs` is
-the drawing kit, `tools/art.mjs` writes every template and sticker as SVG (`npm run art`), and
-`shared/templates.mjs` holds each one's text slots, names, search words and example joke.
+**Any other template by its link** (`src/lib/imgflip.ts`): paste a link to imgflip into the search. The number in
+it is the picture's file name in base 36, so nobody has to be asked for it. One of ours opens with its text
+places, any other as a picture of your own, kept on the device.
+
+**20 stickers of our own**: `tools/kit.mjs` is the drawing kit, `tools/art.mjs` writes them as SVG (`npm run art`).
 
 **A meme is data** (`src/lib/doc.ts`): a picture that is always 1000 units wide, white space above or below
 it, and layers (text, pictures and stickers, ink). A doc is never changed in place, so undo is a list of
@@ -43,13 +44,11 @@ npm run check      # types
 npm run build && npm test
 npm run test:e2e   # Chromium and WebKit against the production server; local only, before a push
 npm run art        # after changing tools/art.mjs or tools/kit.mjs
-npm run check:originals   # asks imgflip whether every original is still there
+npm run check:originals   # asks imgflip whether every template is still there
 npm run og         # after `npm run build`, when the link preview should change
 ```
 
-A new original: its line in `shared/originals.mjs`, the slots in per cent of the picture.
-A new drawn template: draw it in `tools/art.mjs`, add its slots and jokes to `shared/templates.mjs`, `npm run art`.
-The tests check that the two agree.
+A new template: its line in `shared/originals.mjs`, the slots in per cent of the picture.
 
 ## Deploy (NAS)
 

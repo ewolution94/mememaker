@@ -1,7 +1,7 @@
 // Draws a meme on a canvas: the same function for the editor, the gallery's thumbnails and the file
 // that's saved, so what you see is what you get.
 
-import { fit } from './fit.ts';
+import { fit, wrap } from './fit.ts';
 import { frame, isBox, isText, W, type Doc, type Font, type InkLayer, type Layer, type PicLayer, type TextLayer } from './doc.ts';
 
 /** lead: line height. inset: how much of the box stays free at the sides, as a share of its width. */
@@ -37,17 +37,47 @@ export function layoutText(ctx: Ctx, l: Pick<TextLayer, 'w' | 'h' | 'style'>, te
   return { ...fit(shown, { w: l.w * (1 - PAD * 2), h: l.h }, { max, lead: FONTS[font].lead, width }), cap };
 }
 
+let ruler: Ctx | undefined;
+const measure = () => (ruler ??= document.createElement('canvas').getContext('2d')!);
+
+/** How large a text's letters are right now: what its box lets them be. */
+export const sizeOf = (l: TextLayer) => (l.text.trim() ? layoutText(measure(), l, l.text).size : l.style.max);
+
+/** The box a text needs for letters of a size: as wide as it is, unless a word is wider. */
+export function roomFor(l: TextLayer, size: number): { w: number; h: number } {
+  if (!l.text.trim()) return { w: 0, h: 0 };
+  const { font, caps, outline } = l.style;
+  const ctx = measure();
+  ctx.font = cssFont(font, 100);
+  const width = (s: string) => ctx.measureText(s).width + (outline ? 14 : 0);
+  const text = caps ? l.text.toLocaleUpperCase() : l.text;
+  const share = 1 - PAD * 2;
+  const word = (Math.max(...text.split(/\s+/).map(width)) * size) / 100 + 1;
+  const inner = Math.max(l.w * share, Math.min(word, W * share));
+  const lines = wrap(text, (inner * 100) / size, width);
+  return { w: inner / share, h: lines.length * size * FONTS[font].lead + 1 };
+}
+
+function plate(ctx: Ctx, colour: string, x: number, y: number, w: number, h: number, round: number) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, round);
+  ctx.fill();
+}
+
 function drawText(ctx: Ctx, l: TextLayer, text: string) {
   const { style } = l;
-  if (style.plate) {
-    ctx.fillStyle = style.plate;
-    ctx.beginPath();
-    ctx.roundRect(-l.w / 2, -l.h / 2, l.w, l.h, 12);
-    ctx.fill();
-  }
+  const cover = style.plate && style.cover;
+  if (cover) plate(ctx, style.plate!, -l.w / 2, -l.h / 2, l.w, l.h, 12);
   if (!text.trim()) return;
   const { size, lines, step, cap } = layoutText(ctx, l, text);
   ctx.font = cssFont(style.font, size);
+  if (style.plate && !cover) {
+    // Round the words: half a letter of air beside them, a little less above and below.
+    const wide = Math.max(...lines.map((s) => ctx.measureText(s).width)), w = wide + size * 0.8, h = lines.length * step + size * 0.24;
+    const mid = style.align === 'left' ? -l.w / 2 + l.w * PAD + wide / 2 : style.align === 'right' ? l.w / 2 - l.w * PAD - wide / 2 : 0;
+    plate(ctx, style.plate, mid - w / 2, -h / 2, w, h, size * 0.22);
+  }
   ctx.textAlign = style.align;
   ctx.textBaseline = 'alphabetic';
   const x = style.align === 'left' ? -l.w / 2 + l.w * PAD : style.align === 'right' ? l.w / 2 - l.w * PAD : 0;
@@ -103,7 +133,7 @@ function drawLayer(ctx: Ctx, l: Layer, pictures: Pictures, hint?: (l: TextLayer)
     else if (hint) {
       ctx.globalAlpha = 0.5;
       drawText(ctx, { ...l, style: { ...l.style, max: Math.min(l.style.max, 54) } }, hint(l));
-    } else if (l.style.plate) drawText(ctx, l, '');
+    } else if (l.style.cover) drawText(ctx, l, '');
   } else {
     const pic = pictures(l);
     if (l.flip) ctx.scale(-1, 1);

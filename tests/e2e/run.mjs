@@ -92,28 +92,29 @@ test('the gallery shows every template, search narrows it down and says when not
   await page.goto(base);
   await page.locator('.tile').first().waitFor();
   const all = await page.locator('.tile').count();
-  assert.ok(all >= 120, `${all} templates`);
-  // The originals come first, under their usual names, with the link back that imgflip asks for.
+  assert.ok(all >= 200, `${all} templates`);
+  // Under their usual names, with the link back that imgflip asks for.
   assert.equal(await page.locator('.tile .name').first().textContent(), 'Drake Hotline Bling');
   assert.equal(await page.locator('.credit a').getAttribute('href'), 'https://imgflip.com');
   await noSideways(page);
   const search = page.getByRole('searchbox');
   await search.fill('drake');
-  await page.waitForFunction(() => document.querySelectorAll('.tile').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1);
   await search.fill('qqq');
   await page.getByText('No template for “qqq”').waitFor();
-  await button(page, 'Clear the search').click();
+  assert.equal(await page.locator('.more ewo-button').getAttribute('href'), 'https://imgflip.com/memesearch?q=qqq');
+  await search.fill('');
   await page.waitForFunction((n) => document.querySelectorAll('.tile').length === n, all);
 });
 
 test('from the gallery into a template and back, to where it was scrolled', PHONE, async (page) => {
   await page.goto(base);
   await page.locator('.tile').first().waitFor();
-  await page.locator('.tile[href="/t/watering"]').scrollIntoViewIfNeeded();
+  await page.locator('.tile[href="/t/surprised-koala"]').scrollIntoViewIfNeeded();
   await settled(page);
   const at = await page.evaluate(() => scrollY);
   assert.ok(at > 200);
-  await page.locator('.tile[href="/t/watering"]').click();
+  await page.locator('.tile[href="/t/surprised-koala"]').click();
   await page.locator('.stage canvas').waitFor();
   await button(page, 'All templates').click();
   await page.locator('.tile').first().waitFor();
@@ -138,7 +139,7 @@ test('what is typed shows on the meme, is kept by itself, and is there after a r
   assert.equal(await page.locator('.mine li').count(), 1);
 });
 
-test('an original: its picture on the canvas, the link to imgflip, saved at 1000 px or its own size', DESK, async (page) => {
+test('a template: its picture on the canvas, the link to imgflip, saved at 1000 px or its own size', DESK, async (page) => {
   await page.goto(`${base}/t/drake-hotline-bling`);
   await field(page, 0).fill('Drawn');
   await page.waitForFunction(() => document.querySelector('.stage canvas').getContext('2d').getImageData(8, 8, 1, 1).data[2] > 150);
@@ -149,18 +150,19 @@ test('an original: its picture on the canvas, the link to imgflip, saved at 1000
   assert.deepEqual(pngSize(await readFile(await file.path())), [1200, 1200]);
 });
 
-test('imgflip out of reach: the editor says so, and a drawn template still works', DESK, async (page) => {
+test('imgflip out of reach: the editor says so, and a blank canvas still works', DESK, async (page) => {
   await page.route('https://i.imgflip.com/**', (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
   await page.goto(`${base}/t/disaster-girl`);
   await page.getByText('A picture didn’t load', { exact: false }).first().waitFor();
-  await page.goto(`${base}/t/no-yes`);
+  await page.goto(base);
+  await button(page, 'Blank canvas').click();
   await field(page, 0).fill('Fine');
   await button(page, 'Save').click();
   await page.locator('.shot img').waitFor();
 });
 
 test('undo and redo, by button and by key, take typing back in one step', DESK, async (page) => {
-  await page.goto(`${base}/t/no-yes`);
+  await page.goto(`${base}/t/drake-hotline-bling`);
   await field(page, 0).pressSequentially('Hello', { delay: 10 });
   await button(page, 'Undo').click();
   assert.equal(await field(page, 0).inputValue(), '');
@@ -173,23 +175,82 @@ test('undo and redo, by button and by key, take typing back in one step', DESK, 
   assert.equal(await field(page, 0).inputValue(), 'Hello');
 });
 
-test('the example fills every field, and a text’s look changes it', DESK, async (page) => {
-  await page.goto(`${base}/t/no-yes`);
-  await button(page, 'Fill in the example').click();
-  assert.equal(await field(page, 0).inputValue(), 'Reading the manual');
-  await page.locator('[data-text]').first().locator('.write ewo-button').click();
+test('the look of one text, and of all of them with none selected', DESK, async (page) => {
+  await page.goto(`${base}/t/drake-hotline-bling`);
+  await field(page, 0).fill('One');
+  await field(page, 1).fill('Two');
   await page.getByRole('radio', { name: 'Loud' }).click();
-  await page.getByRole('group', { name: 'Behind it' }).getByRole('button', { name: 'Yellow' }).click();
   await page.getByRole('radio', { name: 'Left' }).click();
-  await page.locator('ewo-switch').click();
-  const [{ doc }] = await until(page, ([d]) => d?.doc.layers[0].style.caps, 'the look');
-  const { font, plate, align } = doc.layers[0].style;
-  assert.deepEqual({ font, plate, align }, { font: 'loud', plate: '#ffd21f', align: 'left' });
+  await button(page, 'All capitals').click();
+  await page.getByRole('radio', { name: 'Behind' }).click();
+  await button(page, 'Yellow').click();
+  const styles = ([d]) => d.doc.layers.map((l) => l.style);
+  const [first, second] = styles(await until(page, ([d]) => d?.doc.layers[1].style.plate, 'the look of one'));
+  assert.deepEqual([first.font, first.plate, first.align, first.caps], ['caption', null, 'center', false]);
+  assert.deepEqual([second.font, second.plate, second.align, second.caps], ['loud', '#ffd21f', 'left', true]);
+  // Beside the meme: nothing selected, so the panel speaks for all.
+  await page.locator('.stage').focus();
+  await page.keyboard.press('Escape');
+  await page.getByText('All texts').waitFor();
+  await page.getByRole('radio', { name: 'Typed' }).click();
+  await until(page, (d) => styles(d).every((s) => s.font === 'typed'), 'the look of all');
+});
+
+test('the size slider always shows: a full box grows with the letters, and goes back in one step', DESK, async (page) => {
+  await page.goto(`${base}/t/distracted-boyfriend`);
+  await field(page, 0).fill('A shiny new framework');
+  const was = (await until(page, ([d]) => d?.doc.layers[0].text.endsWith('framework'), 'typed'))[0].doc.layers[0];
+  const b = await page.locator('.sizes ewo-slider').boundingBox();
+  await drag(page, [b.x + 40, b.y + b.height / 2], [b.x + b.width * 0.6, b.y + b.height / 2]);
+  const now = (await until(page, ([d]) => d.doc.layers[0].style.max > 120, 'larger'))[0].doc.layers[0];
+  assert.ok(now.h > was.h * 1.3 && now.y + now.h <= 667, `${was.h} to ${now.h}`);
+  await button(page, 'Undo').click();
+  assert.equal((await until(page, ([d]) => d.doc.layers[0].style.max < 60, 'undone'))[0].doc.layers[0].h, was.h);
+});
+
+test('typing on a selected text goes into its field, from the first letter', DESK, async (page) => {
+  await page.goto(`${base}/t/drake-hotline-bling`);
+  await field(page, 0).waitFor();
+  const b = await page.locator('.stage').boundingBox();
+  await page.mouse.click(b.x + b.width * 0.75, b.y + b.height * 0.75);
+  await page.keyboard.type('Hello');
+  assert.equal(await field(page, 1).inputValue(), 'Hello');
+});
+
+test('on a phone Text and Style are tabs of a panel that keeps its height', PHONE, async (page) => {
+  await page.goto(`${base}/t/distracted-boyfriend`);
+  await field(page, 0).fill('Me');
+  const at = () => page.locator('aside').boundingBox();
+  const was = await at();
+  await page.locator('.tabs').getByRole('radio', { name: 'Style' }).click();
+  await button(page, 'Yellow').click();
+  assert.deepEqual(await at(), was);
+  // All of it in sight: nothing to scroll for.
+  assert.ok(await page.evaluate(() => { const a = document.querySelector('aside'); return a.scrollHeight <= a.clientHeight; }), 'the style tab scrolls');
+  await noSideways(page);
+  await until(page, ([d]) => d?.doc.layers[0].style.colour === '#ffd21f', 'yellow');
+});
+
+test('a link to imgflip in the search opens its picture, one of ours with its text places', DESK, async (page) => {
+  await page.goto(base);
+  const search = page.getByRole('searchbox');
+  await search.fill('https://imgflip.com/memetemplate/181913649/Drake-Hotline-Bling');
+  await field(page, 1).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/t/drake-hotline-bling');
+  await page.goto(base);
+  await search.fill('https://imgflip.com/memetemplate/123456789/Something');
+  await field(page, 1).waitFor();
+  assert.match(page.url(), /\/edit#/);
+  await page.waitForFunction(() => document.querySelector('.stage canvas').getContext('2d').getImageData(8, 8, 1, 1).data[2] > 150);
+  await page.route('https://i.imgflip.com/**', (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto(base);
+  await search.fill('https://imgflip.com/memetemplate/123456780/Gone');
+  await page.getByText('no picture behind that link', { exact: false }).first().waitFor();
 });
 
 // ---- moving things ----------------------------------------------------------------
 test('the mouse moves a sticker, sizes and turns it by its corners; keys nudge, copy and remove it', DESK, async (page) => {
-  await page.goto(`${base}/t/side-eye`);
+  await page.goto(`${base}/t/monkey-puppet`);
   await tool(page, 'Sticker').click();
   await button(page, 'Crown').click();
   await page.locator('.frame').waitFor();
@@ -221,7 +282,7 @@ test('the mouse moves a sticker, sizes and turns it by its corners; keys nudge, 
 });
 
 test('a tap selects a text, a second one puts the cursor in its field', PHONE, async (page) => {
-  await page.goto(`${base}/t/no-yes`);
+  await page.goto(`${base}/t/drake-hotline-bling`);
   await field(page, 1).fill('Second');
   await field(page, 0).focus();
   await page.evaluate(() => document.activeElement.blur());
@@ -234,7 +295,7 @@ test('a tap selects a text, a second one puts the cursor in its field', PHONE, a
 });
 
 test('two fingers size and turn what is selected', { ...PHONE, only: 'chromium' }, async (page) => {
-  await page.goto(`${base}/t/side-eye`);
+  await page.goto(`${base}/t/monkey-puppet`);
   await tool(page, 'Sticker').click();
   await button(page, 'Heart').click();
   await page.locator('.frame').waitFor();
@@ -258,7 +319,7 @@ test('two fingers size and turn what is selected', { ...PHONE, only: 'chromium' 
 });
 
 test('drawing leaves ink where the pointer went; each stroke is one step', DESK, async (page) => {
-  await page.goto(`${base}/t/then-now`);
+  await page.goto(`${base}/t/keep-calm-and-carry-on-red`);
   await tool(page, 'Draw').click();
   await page.getByRole('button', { name: 'Blue' }).click();
   const b = await page.locator('.stage').boundingBox();
@@ -274,7 +335,7 @@ test('drawing leaves ink where the pointer went; each stroke is one step', DESK,
 });
 
 test('white space above comes with a text of its own, and goes without a trace', PHONE, async (page) => {
-  await page.goto(`${base}/t/side-eye`);
+  await page.goto(`${base}/t/monkey-puppet`);
   const texts = await page.locator('[data-text]').count();
   await tool(page, 'Space').click();
   const above = page.locator('ewo-segmented').first();
@@ -312,7 +373,7 @@ test('a picture of one’s own: picked, written on, saved at its size, still the
 });
 
 test('a picture pasted into the editor lands on the meme; JPG is a choice that sticks', DESK, async (page) => {
-  await page.goto(`${base}/t/side-eye`);
+  await page.goto(`${base}/t/monkey-puppet`);
   await field(page, 0).waitFor();
   const bytes = [...(await picture(page, 300, 200))];
   await page.evaluate((b) => {
@@ -338,7 +399,7 @@ test('a file that is no picture is turned down in words', DESK, async (page) => 
 });
 
 test('a meme deleted from the gallery comes back with Undo', DESK, async (page) => {
-  await page.goto(`${base}/t/no-yes`);
+  await page.goto(`${base}/t/drake-hotline-bling`);
   await field(page, 0).fill('Keep me');
   await button(page, 'All templates').click();
   await page.locator('.mine li').waitFor();
@@ -360,10 +421,11 @@ test('German by the browser’s language, and by the setting', { ...PHONE, local
   await noSideways(page);
 });
 
-test('every template opens with its picture and all its fields', DESK, async (page) => {
+// In thirds, side by side: two hundred pages take a while.
+for (const part of [0, 1, 2]) test(`every template opens with its picture and all its fields (${part + 1} of 3)`, DESK, async (page) => {
   await page.goto(base);
   const ids = await page.locator('.tile').evaluateAll((all) => all.map((a) => a.getAttribute('href')));
-  for (const href of ids) {
+  for (const href of ids.filter((_, i) => i % 3 === part)) {
     await page.goto(base + href);
     await field(page, 0).waitFor();
     // Drawn, not the empty ground: the picture brings more than a handful of colours.
@@ -407,15 +469,20 @@ test('the splash plays its move and lifts', PHONE, async (page) => {
   assert.ok(await page.evaluate(() => ['splash', 'splash-go', 'splash-out'].every((c) => window.seen.has(c))));
 });
 
-test('after one visit it works without a signal, the drawn templates and all', { ...DESK, only: 'chromium', worker: true }, async (page) => {
+test('after one visit it works without a signal: the stickers, and the templates seen', { ...DESK, only: 'chromium', worker: true }, async (page) => {
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await (await caches.open('pointe-shell-v1')).keys()).filter((r) => r.url.includes('/templates/')).length >= 25);
+  await page.waitForFunction(async () => (await (await caches.open('pointe-shell-v1')).keys()).filter((r) => r.url.includes('/stickers/')).length >= 20);
   await page.reload();
   await page.locator('.tile').first().waitFor();
   await page.context().setOffline(true);
-  await page.goto(`${base}/t/iceberg`);
+  await page.goto(`${base}/t/chuck-norris`);
   await field(page, 0).fill('Offline');
+  await button(page, 'All templates').click();
+  await button(page, 'Blank canvas').click();
+  await field(page, 0).fill('Offline');
+  await tool(page, 'Sticker').click();
+  await button(page, 'Crown').click();
   await button(page, 'Save').click();
   await page.locator('.shot img').waitFor();
   await page.context().setOffline(false);
