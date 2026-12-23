@@ -39,9 +39,13 @@ class Router {
     }
   }
 
-  /** A fresh template turned into a kept meme: the address changes, the page doesn't. */
+  /**
+   * A fresh template turned into a kept meme: the address changes, the page doesn't. The editor calls this on
+   * every change, so only the first one touches the history: Safari throws after 100 calls in 10 seconds.
+   */
   settle(id: string) {
-    history.replaceState(history.state, '', `/edit#${id}`);
+    const path = `/edit#${id}`;
+    if (location.pathname + location.hash !== path) history.replaceState(history.state, '', path);
   }
 
   get allAt() {

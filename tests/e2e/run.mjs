@@ -487,6 +487,31 @@ test('what is typed shows on the meme, is kept by itself, and is there after a r
   assert.equal(await field(page, 0).inputValue(), 'Fix it');
 });
 
+test('a hundred quick changes to a fresh template touch the history once, and the last one is kept', PHONE, async (page) => {
+  // Safari throws after 100 history calls in 10 seconds.
+  await page.addInitScript(() => {
+    window.calls = 0;
+    const original = history.replaceState;
+    history.replaceState = function (...args) {
+      window.calls++;
+      return original.apply(this, args);
+    };
+  });
+  await page.goto(`${base}/t/drake-hotline-bling`);
+  await field(page, 0).waitFor();
+  await page.evaluate(() => (window.calls = 0));
+  await field(page, 0).evaluate(async (el) => {
+    for (let i = 1; i <= 130; i++) {
+      el.value = `Change ${i}`;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      await new Promise((r) => setTimeout(r));
+    }
+  });
+  await until(page, (all) => all[0]?.doc.layers.some((l) => l.text === 'Change 130'), 'the last change was not kept');
+  assert.equal(await page.evaluate(() => window.calls), 1);
+  assert.match(page.url(), /\/edit#[a-z0-9]+$/);
+});
+
 test('a phone writes one text after the other in one field, and the arrow ends in saving', PHONE, async (page) => {
   await page.goto(`${base}/t/distracted-boyfriend`);
   await page.getByText('2 to go').waitFor();
