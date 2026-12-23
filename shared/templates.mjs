@@ -1,11 +1,14 @@
-// Every template: its picture's size, its text slots, its names, the words search finds it by, and an
-// example joke per language (the gallery shows it, the editor's fields hint with it). The drawings are
-// ours (tools/art.mjs writes public/templates/<id>.svg); only the formats are the well-known ones.
+// The templates drawn for Pointe: each picture's size, its text slots, its names, the words search finds it
+// by, and an example joke per language (the gallery shows it, the editor's fields hint with it). The
+// drawings are ours (tools/art.mjs writes public/templates/<id>.svg). The well-known pictures themselves
+// are in originals.mjs.
 //
 // A slot is [x, y, width, height] in the picture's pixels, plus its kind:
 //   classic   white with a black outline, upper case, Anton     caption   black on a light ground
 //   label     a small white outlined name on somebody           note      handwriting on a sign or a board
-//   sign      white on a road sign
+//   sign      white on a road sign                          patch     black on white, over what the picture says
+
+import { ORIGINALS } from './originals.mjs';
 
 const t = (id, w, h, en, de, words, slots, exEn, exDe) => ({ id, w, h, name: { en, de }, words, slots: slots.map(([kind, x, y, sw, sh, turn = 0]) => ({ kind, x, y, w: sw, h: sh, turn })), example: { en: exEn, de: exDe } });
 
@@ -90,4 +93,5 @@ export const TEMPLATES = [
     ['You forgot your phone', 'It’s in your hand', 'So what is in your pocket?'], ['Du hast dein Handy vergessen', 'Es ist in deiner Hand', 'Und was ist in deiner Tasche?']),
 ];
 
-export const template = (id) => TEMPLATES.find((x) => x.id === id);
+export { ORIGINALS };
+export const template = (id) => ORIGINALS.find((x) => x.id === id) ?? TEMPLATES.find((x) => x.id === id);

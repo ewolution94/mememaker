@@ -23,18 +23,22 @@ before(async () => {
 after(() => child?.kill());
 
 test('the page, on every address the app has', { skip: !built }, async () => {
-  for (const path of ['/', '/t/no-yes', '/edit']) {
+  for (const path of ['/', '/t/no-yes', '/t/0-days-without', '/edit']) {
     const res = await fetch(url + path);
     assert.equal(res.status, 200, path);
     assert.match(await res.text(), /<div id="app">/);
   }
 });
 
-test('its content policy: our own origin, plus blob: for the pictures people pick', { skip: !built }, async () => {
+test('its content policy: our own origin, blob: for the pictures people pick, imgflip for the originals', { skip: !built }, async () => {
   const csp = (await fetch(url)).headers.get('content-security-policy');
   assert.match(csp, /img-src[^;]*'self'[^;]*blob:/);
   assert.match(csp, /default-src 'self'/);
-  assert.doesNotMatch(csp, /https?:|script-src[^;]*'unsafe-(inline|eval)'/);
+  // imgflip for pictures only, never for anything that runs, and nobody else.
+  assert.match(csp, /img-src[^;]*https:\/\/i\.imgflip\.com/);
+  assert.match(csp, /connect-src[^;]*https:\/\/i\.imgflip\.com/);
+  assert.doesNotMatch(csp.replaceAll('https://i.imgflip.com', ''), /https?:/);
+  assert.doesNotMatch(csp, /script-src[^;]*imgflip|script-src[^;]*'unsafe-(inline|eval)'/);
 });
 
 test('the pre-paint script is in the page, and the policy lets exactly that one run', { skip: !built }, async () => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 // The templates and stickers as data against the drawings they name (tools/art.mjs writes those).
-import { TEMPLATES } from '../shared/templates.mjs';
+import { ORIGINALS, TEMPLATES } from '../shared/templates.mjs';
 import { STICKERS, EMOJI } from '../shared/stickers.mjs';
 import { STRINGS, translate } from '../src/lib/strings.ts';
 
@@ -22,6 +22,18 @@ test('every template: ids the address takes, both names, a joke for every slot i
     assert.ok(t.slots.length && t.name.en && t.name.de, t.id);
     for (const lang of ['en', 'de']) assert.equal(t.example[lang].length, t.slots.length, `${t.id} ${lang}`);
     for (const s of t.slots) assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.w <= t.w && s.y + s.h <= t.h, `${t.id}: a slot leaves the picture`);
+  }
+});
+
+test('every original: an address of its own, a picture at imgflip, slots inside it, no copy of it here', () => {
+  const ids = [...ORIGINALS, ...TEMPLATES].map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(new Set(ORIGINALS.map((t) => t.src)).size, ORIGINALS.length);
+  for (const t of ORIGINALS) {
+    assert.match(t.id, /^[a-z0-9-]+$/);
+    assert.match(t.src, /^https:\/\/i\.imgflip\.com\/[a-z0-9]+\.(jpg|png)$/, t.id);
+    assert.ok(t.w === 1000 && t.h > 0 && t.px > 0 && t.slots.length && t.name.en, t.id);
+    for (const s of t.slots) assert.ok(s.x >= 0 && s.y >= 0 && s.w >= 40 && s.h >= 40 && s.x + s.w <= t.w && s.y + s.h <= t.h, `${t.id}: a slot leaves the picture`);
   }
 });
 

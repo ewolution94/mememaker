@@ -1,6 +1,7 @@
-// The pictures a meme draws with, loaded once and kept: the template drawings and the stickers from our
-// own server, and the user's own pictures from this device's store.
+// The pictures a meme draws with, loaded once and kept: the drawn templates and the stickers from our own
+// server, the original ones from imgflip, and the user's own pictures from this device's store.
 
+import { template } from '../../shared/templates.mjs';
 import type { Doc, PicLayer } from './doc.ts';
 import type { Pictures } from './draw.ts';
 import { getImage } from './store.ts';
@@ -14,6 +15,8 @@ const layerKey = (l: PicLayer) => (l.sticker ? `s:${l.sticker}` : `i:${l.image}`
 export function imageFrom(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    // Another origin's picture may only be saved from a canvas when it was asked for this way.
+    if (src.startsWith('https:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('unreadable'));
     img.src = src;
@@ -26,7 +29,7 @@ function load(key: string): Promise<HTMLImageElement | undefined> {
   const id = key.slice(2);
   job = (async () => {
     try {
-      let src = key[0] === 't' ? `/templates/${id}.svg` : `/stickers/${id}.svg`;
+      let src = key[0] === 't' ? (template(id)?.src ?? `/templates/${id}.svg`) : `/stickers/${id}.svg`;
       if (key[0] === 'i') {
         const kept = await getImage(id);
         if (!kept) return undefined;

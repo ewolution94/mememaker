@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as d from '../src/lib/doc.ts';
 import { fit, wrap } from '../src/lib/fit.ts';
 import { find } from '../src/lib/search.ts';
-import { TEMPLATES, template } from '../shared/templates.mjs';
+import { ORIGINALS, TEMPLATES, template } from '../shared/templates.mjs';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, msg ?? `${a} is not ${b}`);
 const box = (part) => ({ ...d.textLayer('caption', { x: 100, y: 100, w: 400, h: 200 }), ...part });
@@ -14,7 +14,7 @@ const topLeft = (l) => {
 };
 
 test('a template opens with an empty text in every slot', () => {
-  for (const t of TEMPLATES) {
+  for (const t of [...ORIGINALS, ...TEMPLATES]) {
     const doc = d.fromTemplate(t);
     assert.equal(d.texts(doc).length, t.slots.length);
     assert.ok(d.texts(doc).every((l) => l.text === ''));
@@ -123,4 +123,7 @@ test('search: names before synonyms, both languages, accents or not', () => {
   assert.equal(find(TEMPLATES, 'zwei knopfe')[0].id, 'two-buttons');
   assert.equal(find(TEMPLATES, 'drake')[0].id, 'no-yes');
   assert.deepEqual(find(TEMPLATES, 'zzz'), []);
+  assert.equal(find(ORIGINALS, 'drake')[0].id, 'drake-hotline-bling');
+  assert.equal(find(ORIGINALS, 'abgelenkt')[0].id, 'distracted-boyfriend');
+  assert.equal(find(ORIGINALS, 'grus plan')[0].id, 'grus-plan');
 });

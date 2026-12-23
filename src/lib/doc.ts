@@ -40,7 +40,7 @@ export interface Doc {
   /** What lies underneath: a template's id, a picture of the user's own (an id in the store), or nothing. */
   source: { template: string } | { image: string } | { blank: true };
   h: number;
-  /** The picture's own width in pixels, for the export's size (templates are drawings: any size). */
+  /** The picture's own width in pixels, for the export's size (our own templates are drawings: any size). */
   px: number;
   space: Space;
   layers: Layer[];
@@ -59,6 +59,7 @@ const STYLES: Record<SlotKind, TextStyle> = {
   label: { font: 'caption', colour: PAPER, outline: INK, plate: null, caps: false, align: 'center', max: 54 },
   note: { font: 'hand', colour: '#1d1815', outline: null, plate: null, caps: false, align: 'center', max: 72 },
   sign: { font: 'caption', colour: PAPER, outline: null, plate: null, caps: false, align: 'center', max: 56 },
+  patch: { font: 'caption', colour: INK, outline: null, plate: PAPER, caps: false, align: 'center', max: 64 },
 };
 export const styleFor = (kind: SlotKind): TextStyle => ({ ...STYLES[kind] });
 
@@ -70,7 +71,7 @@ const NO_SPACE: Space = { top: 0, bottom: 0, colour: PAPER };
 
 export function fromTemplate(t: Template, texts: string[] = []): Doc {
   return {
-    id: newId(), v: 1, source: { template: t.id }, h: t.h, px: 1600, space: { ...NO_SPACE }, updated: 0,
+    id: newId(), v: 1, source: { template: t.id }, h: t.h, px: t.px ?? 1600, space: { ...NO_SPACE }, updated: 0,
     layers: t.slots.map(({ kind, ...box }, i) => textLayer(kind, box, texts[i] ?? '')),
   };
 }

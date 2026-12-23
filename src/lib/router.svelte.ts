@@ -6,7 +6,7 @@ import { template } from '../../shared/templates.mjs';
 export type Route = { page: 'home' } | { page: 'template'; id: string } | { page: 'edit'; id: string };
 
 export function parse(pathname: string, hash: string): Route {
-  const t = /^\/t\/([a-z-]+)\/?$/.exec(pathname);
+  const t = /^\/t\/([a-z0-9-]+)\/?$/.exec(pathname);
   if (t && template(t[1])) return { page: 'template', id: t[1] };
   if (/^\/edit\/?$/.test(pathname) && /^#[a-z0-9]{4,}$/.test(hash)) return { page: 'edit', id: hash.slice(1) };
   return { page: 'home' };

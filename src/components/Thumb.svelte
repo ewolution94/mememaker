@@ -1,4 +1,7 @@
-<!-- A template in the gallery: its drawing with the example joke on it, drawn once it's near the screen. -->
+<!--
+  A template in the gallery. A drawn one shows its example joke, drawn once it's near the screen. An original is
+  known without one, so it's the plain picture: a hundred canvases would be too much for a phone.
+-->
 <script lang="ts">
   import type { Template } from '../../shared/templates.mjs';
   import { fromTemplate } from '../lib/doc.ts';
@@ -6,11 +9,12 @@
   import { locale } from '../lib/i18n.svelte.ts';
 
   let { template }: { template: Template } = $props();
-  let canvas: HTMLCanvasElement;
+  let canvas = $state<HTMLCanvasElement>();
   let near = $state(false);
   let drawn = $state(false);
 
   $effect(() => {
+    if (!canvas) return;
     const watch = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) {
         near = true;
@@ -22,25 +26,29 @@
   });
 
   $effect(() => {
-    if (!near) return;
-    const texts = template.example[locale()];
+    if (!near || !canvas || !template.example) return;
+    const texts = template.example[locale()], on = canvas;
     let stale = false;
-    const width = Math.min(720, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)));
+    const width = Math.min(720, Math.round(on.clientWidth * Math.min(devicePixelRatio, 2)));
     if (!width) return;
     void render(fromTemplate(template, texts), width).then((done) => {
       if (stale) return;
-      canvas.width = done.width;
-      canvas.height = done.height;
-      canvas.getContext('2d')!.drawImage(done, 0, 0);
+      on.width = done.width;
+      on.height = done.height;
+      on.getContext('2d')!.drawImage(done, 0, 0);
       drawn = true;
     });
     return () => (stale = true);
   });
 </script>
 
-<canvas bind:this={canvas} class:drawn style:aspect-ratio="{template.w} / {template.h}" aria-hidden="true"></canvas>
+{#if template.src}
+  <img src={template.src} crossorigin="anonymous" loading="lazy" decoding="async" alt="" class="pic" class:drawn style:aspect-ratio="{template.w} / {template.h}" onload={() => (drawn = true)} />
+{:else}
+  <canvas bind:this={canvas} class="pic" class:drawn style:aspect-ratio="{template.w} / {template.h}" aria-hidden="true"></canvas>
+{/if}
 
 <style>
-  canvas { display: block; width: 100%; background: var(--ewo-fill-2); opacity: 0.6; transition: opacity 200ms ease; }
+  .pic { display: block; width: 100%; background: var(--ewo-fill-2); opacity: 0.6; transition: opacity 200ms ease; }
   .drawn { opacity: 1; }
 </style>

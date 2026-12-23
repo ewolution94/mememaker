@@ -13,7 +13,8 @@
   /** The text whose look is folded out. */
   let look = $state<string | null>(null);
 
-  const example = $derived('template' in ed.doc.source ? template(ed.doc.source.template)?.example[locale()] : undefined);
+  const from = $derived('template' in ed.doc.source ? template(ed.doc.source.template) : undefined);
+  const example = $derived(from?.example?.[locale()]);
 
   // Something else picked up: the open look folds away.
   $effect(() => {
@@ -110,6 +111,7 @@
     {#if example && !ed.written && ed.texts.length}
       <div><ewo-button size="sm" onclick={useExample}>{t('text.example')}</ewo-button></div>
     {/if}
+    {#if from?.src}<p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('edit.credit')}</a></p>{/if}
   {/if}
 </div>
 
@@ -126,4 +128,6 @@
   .pick { display: grid; gap: 0.45rem; font-size: var(--ewo-text-sm); color: var(--ewo-fg-2); }
   .line ewo-segmented { justify-self: start; }
   p { color: var(--ewo-fg-2); }
+  .credit { font-size: var(--ewo-text-sm); color: var(--ewo-fg-3); }
+  .credit a { text-decoration: underline; text-underline-offset: 0.2em; }
 </style>

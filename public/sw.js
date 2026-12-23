@@ -1,8 +1,8 @@
 /**
  * The offline shell, the same pattern as Cantina's (cantina/public/sw.js).
  *
- * Installed, Pointe opens like an app and works without a signal: the templates, the stickers and the
- * lettering are all kept here, and the memes live on the device anyway.
+ * Installed, Pointe opens like an app and works without a signal: the drawn templates, the stickers and
+ * the lettering are all kept here, and the memes live on the device anyway.
  *
  * The rules:
  *
@@ -13,6 +13,8 @@
  *  - **Everything else of ours is network-first, cache as a fallback**: boot.js, the icons and
  *    the manifest keep their names across deploys.
  *  - **The drawings come with the first visit**: /art.json lists them (tools/art.mjs writes it).
+ *  - **The original templates come from imgflip, cache first**: each one is kept once it has been seen, so
+ *    a meme made on it opens offline too. An address there never changes its picture.
  *  - **Census's beacon and /healthz are never touched.**
  *
  * To retire this worker, ship one whose `install` calls `self.registration.unregister()`.
@@ -22,7 +24,10 @@
 const VERSION = 'v1';
 const SHELL = `pointe-shell-${VERSION}`;
 const ASSETS = `pointe-assets-${VERSION}`;
-const MINE = [SHELL, ASSETS];
+/** Pictures from imgflip. No version: they outlive a deploy. */
+const ORIGINALS = 'pointe-originals';
+const IMGFLIP = 'https://i.imgflip.com';
+const MINE = [SHELL, ASSETS, ORIGINALS];
 
 /** The document every path is served from; also the offline fallback. */
 const SHELL_URL = '/';
@@ -107,6 +112,17 @@ async function fromCacheFirst(request, cacheName) {
   return response;
 }
 
+async function original(request) {
+  const hit = await matchIn(ORIGINALS, request.url);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.status === 200 && response.type === 'cors') {
+    const copy = response.clone();
+    void caches.open(ORIGINALS).then((cache) => cache.put(request.url, copy)).catch(() => undefined);
+  }
+  return response;
+}
+
 async function fromNetworkFirst(request, cacheName) {
   try {
     // `no-store`, or "network first" quietly becomes "HTTP cache first".
@@ -128,6 +144,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (url.origin === IMGFLIP) {
+    // Asked for with CORS, so the canvas may be saved. Anything else isn't ours to keep.
+    if (request.mode === 'cors') event.respondWith(original(request));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   // Census's beacon and page views go straight to the network; a cached copy would be stale.
   if (url.pathname === '/healthz' || url.pathname === '/_e.js' || url.pathname === '/_e') return;

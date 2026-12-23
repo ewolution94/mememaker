@@ -1,6 +1,6 @@
 <!--
-  The gallery: your own picture first, the memes kept on this device, then the templates with a joke on
-  each. A picture dropped or pasted anywhere starts a meme.
+  The gallery: your own picture first, the memes kept on this device, then the original templates and the
+  ones drawn for Pointe. A picture dropped or pasted anywhere starts a meme.
 -->
 <script lang="ts">
   import ImageUp from '@lucide/svelte/icons/image-up';
@@ -8,7 +8,7 @@
   import SquareDashed from '@lucide/svelte/icons/square-dashed';
   import Trash from '@lucide/svelte/icons/trash-2';
   import { onMount } from 'svelte';
-  import { TEMPLATES } from '../../shared/templates.mjs';
+  import { ORIGINALS, TEMPLATES, type Template } from '../../shared/templates.mjs';
   import Thumb from './Thumb.svelte';
   import { blank, fromPicture, type Doc } from '../lib/doc.ts';
   import { importPicture, pictureIn, thumbOf } from '../lib/files.ts';
@@ -26,18 +26,18 @@
   let busy = $state(false);
   let mine = $state.raw<{ draft: Draft; src: string | null }[]>([]);
 
-  const found = $derived(find(TEMPLATES, query));
+  const found = $derived({ originals: find(ORIGINALS, query), drawn: find(TEMPLATES, query) });
   const columns = $derived(width >= 1240 ? 5 : width >= 960 ? 4 : width >= 640 ? 3 : 2);
   // Each template goes under the shortest column so far, so the rows stay close to the list's order.
-  const laid = $derived.by(() => {
-    const cols = Array.from({ length: columns }, () => ({ tall: 0, items: [] as typeof TEMPLATES }));
-    for (const item of found) {
+  const lay = (items: Template[]) => {
+    const cols = Array.from({ length: columns }, () => ({ tall: 0, items: [] as Template[] }));
+    for (const item of items) {
       const col = cols.reduce((a, b) => (b.tall < a.tall - 1e-6 ? b : a));
       col.items.push(item);
       col.tall += item.h / item.w + 0.18;
     }
     return cols;
-  });
+  };
 
   async function refresh() {
     const drafts = await listDrafts();
@@ -105,6 +105,31 @@
   }}
 />
 
+{#snippet grid(items: Template[])}
+  <div class="grid" style:--cols={columns}>
+    {#each lay(items) as col, i (i)}
+      <ul>
+        {#each col.items as item (item.id)}
+          <li>
+            <a
+              class="tile"
+              href="/t/{item.id}"
+              onclick={(e) => {
+                if (e.metaKey || e.ctrlKey) return;
+                e.preventDefault();
+                router.go(`/t/${item.id}`);
+              }}
+            >
+              <Thumb template={item} />
+              <span class="name">{item.name[locale()]}</span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/each}
+  </div>
+{/snippet}
+
 <header>
   <h1><img src="/icon.svg" alt="" width="30" height="30" />Pointe</h1>
   <ewo-settings-button onclick={onsettings}></ewo-settings-button>
@@ -165,30 +190,15 @@
     </ewo-field>
   </div>
 
-  {#if found.length}
-    <div class="grid" style:--cols={columns}>
-      {#each laid as col, i (i)}
-        <ul>
-          {#each col.items as item (item.id)}
-            <li>
-              <a
-                class="tile"
-                href="/t/{item.id}"
-                onclick={(e) => {
-                  if (e.metaKey || e.ctrlKey) return;
-                  e.preventDefault();
-                  router.go(`/t/${item.id}`);
-                }}
-              >
-                <Thumb template={item} />
-                <span class="name">{item.name[locale()]}</span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/each}
-    </div>
-  {:else}
+  {#if found.originals.length}
+    {@render grid(found.originals)}
+    <p class="credit"><a href="https://imgflip.com" target="_blank" rel="noopener">{t('home.credit')}</a></p>
+  {/if}
+  {#if found.drawn.length}
+    <h2 class="drawn">{t('home.drawn')}</h2>
+    {@render grid(found.drawn)}
+  {/if}
+  {#if !found.originals.length && !found.drawn.length}
     <div class="none">
       <p>{t('home.none', { q: query })} {t('home.noneHint')}</p>
       <ewo-button onclick={() => (query = '')}>{t('home.clear')}</ewo-button>
@@ -248,8 +258,12 @@
   .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
   .grid ul { display: grid; gap: 1rem; }
   .tile { display: grid; gap: 0.4rem; border-radius: var(--ewo-r-sm); transition: transform 160ms var(--ewo-ease); }
-  .tile :global(canvas) { border-radius: var(--ewo-r-sm); box-shadow: 0 0 0 1px var(--ewo-line); }
+  .tile :global(.pic) { border-radius: var(--ewo-r-sm); box-shadow: 0 0 0 1px var(--ewo-line); }
   .name { font-size: var(--ewo-text-sm); font-weight: 500; color: var(--ewo-fg-2); }
+  .credit { margin: 1.1rem 0 0; font-size: var(--ewo-text-sm); color: var(--ewo-fg-3); }
+  .credit a { text-decoration: underline; text-underline-offset: 0.2em; }
+  .drawn { margin: 2.6rem 0 0.9rem; }
+  .bar + .drawn { margin-top: 0; }
   .none { display: grid; justify-items: start; gap: 0.9rem; padding: 1.5rem 0 3rem; color: var(--ewo-fg-2); }
   .over { position: fixed; inset: 8px; z-index: 50; border: 3px dashed var(--ewo-accent); border-radius: var(--ewo-r-lg); pointer-events: none; }
 

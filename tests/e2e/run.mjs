@@ -3,7 +3,8 @@
 //   node tests/e2e/run.mjs [--no-build] [--headed] [--port N] [--grep words] [--browser chromium|webkit]
 //
 // Every test runs in a fresh context, three at a time in each browser, and fails, on top of its own asserts, when
-// the page logs an error or asks anything of another origin. Two fingers go through Chromium's DevTools
+// the page logs an error or asks anything of another origin but imgflip's pictures, which a stand-in
+// answers (`npm run check:originals` asks the real one). Two fingers go through Chromium's DevTools
 // protocol (Playwright's touchscreen only taps), so that one is Chromium's alone.
 // Locally only: CI runs the unit tests and the server's.
 
@@ -91,11 +92,14 @@ test('the gallery shows every template, search narrows it down and says when not
   await page.goto(base);
   await page.locator('.tile').first().waitFor();
   const all = await page.locator('.tile').count();
-  assert.ok(all >= 25, `${all} templates`);
+  assert.ok(all >= 120, `${all} templates`);
+  // The originals come first, under their usual names, with the link back that imgflip asks for.
+  assert.equal(await page.locator('.tile .name').first().textContent(), 'Drake Hotline Bling');
+  assert.equal(await page.locator('.credit a').getAttribute('href'), 'https://imgflip.com');
   await noSideways(page);
   const search = page.getByRole('searchbox');
   await search.fill('drake');
-  await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('.tile').length === 2);
   await search.fill('qqq');
   await page.getByText('No template for “qqq”').waitFor();
   await button(page, 'Clear the search').click();
@@ -132,6 +136,27 @@ test('what is typed shows on the meme, is kept by itself, and is there after a r
   await page.goto(base);
   await page.getByRole('heading', { name: 'Your memes' }).waitFor();
   assert.equal(await page.locator('.mine li').count(), 1);
+});
+
+test('an original: its picture on the canvas, the link to imgflip, saved at 1000 px or its own size', DESK, async (page) => {
+  await page.goto(`${base}/t/drake-hotline-bling`);
+  await field(page, 0).fill('Drawn');
+  await page.waitForFunction(() => document.querySelector('.stage canvas').getContext('2d').getImageData(8, 8, 1, 1).data[2] > 150);
+  assert.equal(await page.locator('.credit a').getAttribute('href'), 'https://imgflip.com');
+  await button(page, 'Save').click();
+  await page.locator('.shot img').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save the picture').click()]);
+  assert.deepEqual(pngSize(await readFile(await file.path())), [1200, 1200]);
+});
+
+test('imgflip out of reach: the editor says so, and a drawn template still works', DESK, async (page) => {
+  await page.route('https://i.imgflip.com/**', (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto(`${base}/t/disaster-girl`);
+  await page.getByText('A picture didn’t load', { exact: false }).first().waitFor();
+  await page.goto(`${base}/t/no-yes`);
+  await field(page, 0).fill('Fine');
+  await button(page, 'Save').click();
+  await page.locator('.shot img').waitFor();
 });
 
 test('undo and redo, by button and by key, take typing back in one step', DESK, async (page) => {
@@ -382,7 +407,7 @@ test('the splash plays its move and lifts', PHONE, async (page) => {
   assert.ok(await page.evaluate(() => ['splash', 'splash-go', 'splash-out'].every((c) => window.seen.has(c))));
 });
 
-test('after one visit it works without a signal, templates and all', { ...DESK, only: 'chromium' }, async (page) => {
+test('after one visit it works without a signal, the drawn templates and all', { ...DESK, only: 'chromium', worker: true }, async (page) => {
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(async () => (await (await caches.open('pointe-shell-v1')).keys()).filter((r) => r.url.includes('/templates/')).length >= 25);
@@ -396,6 +421,9 @@ test('after one visit it works without a signal, templates and all', { ...DESK, 
   await page.context().setOffline(false);
 });
 
+/** What imgflip answers with here: a blue corner and a gradient, so a canvas shows it arrived. */
+const STAND_IN = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="g"><stop stop-color="#ec3f7d"/><stop offset="1" stop-color="#ffd21f"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/><rect width="60" height="60" fill="#2b6fe0"/></svg>';
+
 // ---- the run ----------------------------------------------------------------------
 const engines = Object.entries({ chromium, webkit }).filter(([name]) => option('--browser', name) === name);
 let failed = 0;
@@ -406,16 +434,18 @@ await Promise.all(engines.map(async ([engine, type]) => {
     const one = queue.shift();
     if (!one) return;
     const { name, opts, run } = one;
-    const { only: _, lang = 'en', ...context } = opts;
-    const ctx = await browser.newContext({ locale: 'en-GB', ...context });
+    const { only: _, lang = 'en', worker = false, ...context } = opts;
+    // A service worker's own requests pass by the stand-in, so only the test that needs it gets one.
+    const ctx = await browser.newContext({ locale: 'en-GB', serviceWorkers: worker ? 'allow' : 'block', ...context });
+    await ctx.route('https://i.imgflip.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: STAND_IN }));
     if (lang) await ctx.addInitScript((l) => localStorage.getItem('ewo:lang') ?? localStorage.setItem('ewo:lang', l), lang);
     const page = await ctx.newPage();
     page.setDefaultTimeout(6000);
     const wrong = [];
     page.on('pageerror', (e) => wrong.push(`page error: ${e.message}`));
     // The feedback button's script comes from Dashboard, which isn't there locally.
-    page.on('console', (m) => m.type() === 'error' && !/\/_f|\/_e/.test(m.location().url) && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && wrong.push(`console: ${m.text()} ${m.location().url}`));
-    page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && wrong.push(`asked elsewhere: ${r.url()}`));
+    page.on('console', (m) => m.type() === 'error' && !/\/_f|\/_e/.test(m.location().url) && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && !(/imgflip/.test(m.location().url) && /404/.test(m.text())) && wrong.push(`console: ${m.text()} ${m.location().url}`));
+    page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):|^https:\/\/i\.imgflip\.com\/[a-z0-9]+\.(jpg|png)$/.test(r.url()) && wrong.push(`asked elsewhere: ${r.url()}`));
     const began = performance.now();
     try {
       await run(page);
