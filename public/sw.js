@@ -63,11 +63,12 @@ async function precacheShell() {
   );
 }
 
-/** Every sticker, so the tray works offline after one visit. */
+/** Every sticker, and the cat in the bar, so the tray works offline after one visit. */
 async function precacheArt() {
   const files = await (await fetch('/art.json', { cache: 'reload' })).json();
   const shell = await caches.open(SHELL);
-  await Promise.all(files.map((href) => shell.add(new Request(href, { cache: 'reload' })).catch(() => undefined)));
+  // The cat beside the name is drawn by a component, so neither the page nor the list names it.
+  await Promise.all(['/cat.svg', ...files].map((href) => shell.add(new Request(href, { cache: 'reload' })).catch(() => undefined)));
 }
 
 async function precacheFonts(css, assets) {

@@ -5,5 +5,12 @@
     "lang": { "family": true },
     "theme": { "family": true }
   },
-  "notices": []
+  "notices": [
+    {
+      "note": "The cat in the bar is there without a connection too, right after your first visit.",
+      "title": { "en": "The cat works offline", "de": "Die Katze ist auch offline da" },
+      "body": { "de": "Die Katze in der Leiste ist jetzt auch ohne Verbindung da, gleich nach dem ersten Besuch." },
+      "href": "/"
+    }
+  ]
 }
