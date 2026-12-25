@@ -12,13 +12,21 @@ import { chromium, webkit } from 'playwright';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const port = Number(option('--port', 8314));
+/** A port nobody uses, so two runs side by side don't end up on one server. */
+const free = () => new Promise((resolve) => {
+  const s = net.createServer().listen(0, () => {
+    const { port } = s.address();
+    s.close(() => resolve(port));
+  });
+});
+const port = Number(option('--port', 0)) || await free();
 const grep = option('--grep', '');
 const base = `http://localhost:${port}`;
 

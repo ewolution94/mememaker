@@ -58,6 +58,7 @@ npm run dev        # http://localhost:8310
 npm run check      # types
 npm run build && npm test
 npm run test:e2e   # Chromium and WebKit against the production server; local only, before a push
+node ../folio/e2e/run.mjs mememaker   # the checks every app shares (damaged saves, offline, widths …); local only
 npm run art        # after changing tools/art.mjs or tools/kit.mjs
 npm run check:originals   # asks imgflip whether every template is still there
 npm run og         # after `npm run build`, when the link preview should change
