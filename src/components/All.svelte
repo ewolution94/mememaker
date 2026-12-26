@@ -85,6 +85,10 @@
 </div>
 
 <style>
+  /* What takes the focus scrolls clear of the sticky header (tabbing backwards put it underneath). Not while
+     the focus is in the header itself: the page would jump by the padding. */
+  :global(html:has(.page > header)) { scroll-padding-top: 98px; }
+  :global(html:has(.page > header:focus-within)) { scroll-padding-top: 0; }
   .page { min-height: 100dvh; animation: up 0.35s cubic-bezier(0.2, 1, 0.3, 1); }
   @keyframes up { from { translate: 0 60px; opacity: 0; } }
   :global(html.dark-page), :global(html.dark-page body) { background: var(--dock); transition: none; }
