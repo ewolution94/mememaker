@@ -9,10 +9,11 @@ const heart = (page) => page.locator('.grid li button').nth(8);
 export default {
   others: [/^https:\/\/i\.imgflip\.com\//],
   context: (context) => context.route('https://i.imgflip.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: STAND_IN })),
+  align: ['header', 'main'],
   pages: [
-    { name: 'deck', path: '/', ready: '.cd[data-o="0"]' },
+    { name: 'deck', align: 'the deck runs over the whole screen', path: '/', ready: '.cd[data-o="0"]' },
     { name: 'all templates', path: '/all', ready: '.grid li' },
-    { name: 'editor', path: '/t/drake-hotline-bling', ready: '.stage canvas' },
+    { name: 'editor', align: 'the bar keeps the width of the meme and its panel together', path: '/t/drake-hotline-bling', ready: '.stage canvas' },
   ],
   storage: [
     {
